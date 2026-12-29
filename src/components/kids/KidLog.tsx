@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { deleteSkiDay, logSkiDay, updateSkiDay, type FormState } from "@/app/kids/actions";
+import type { FormState } from "@/lib/skidays";
+
+export type SkiDayActions = {
+  log: (formData: FormData) => Promise<FormState>;
+  update: (id: string, formData: FormData) => Promise<FormState>;
+  remove: (id: string) => Promise<FormState>;
+};
 
 type ResortOption = { slug: string; shortName: string; emoji: string };
 type MoodOption = { value: string; emoji: string; label: string };
@@ -26,9 +32,13 @@ type Props = {
   days: DayRow[];
   /** Server-rendered season stats and badges, shown beside the form. */
   sidebar: React.ReactNode;
+  /** Server actions for whoever is signed in (kid or parent). */
+  actions: SkiDayActions;
+  /** Wording for grown-ups vs kids. */
+  emptyText?: string;
 };
 
-export function KidLog({ resorts, moods, today, days, sidebar }: Props) {
+export function KidLog({ resorts, moods, today, days, sidebar, actions, emptyText }: Props) {
   const [editing, setEditing] = useState<DayRow | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const formRef = useRef<HTMLElement>(null);
@@ -48,6 +58,7 @@ export function KidLog({ resorts, moods, today, days, sidebar }: Props) {
             moods={moods}
             today={today}
             editing={editing}
+            actions={actions}
             onCancel={() => setEditing(null)}
             onSaved={() => setFlash(null)}
             onUpdated={(message) => {
@@ -63,13 +74,14 @@ export function KidLog({ resorts, moods, today, days, sidebar }: Props) {
         <h2 className="mb-4 text-2xl font-black">🗓️ My ski days</h2>
         {flash && <p className="mb-3 font-bold text-emerald-600">{flash}</p>}
         {days.length === 0 ? (
-          <p className="text-slate-600">No ski days yet this season. Go make some tracks! ⛷️</p>
+          <p className="text-slate-600">{emptyText ?? "No ski days yet this season. Go make some tracks! ⛷️"}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {days.map((d) => (
               <DayItem
                 key={d.id}
                 day={d}
+                remove={actions.remove}
                 isEditing={editing?.id === d.id}
                 onEdit={() => {
                   setFlash(null);
@@ -91,11 +103,13 @@ export function KidLog({ resorts, moods, today, days, sidebar }: Props) {
 
 function DayItem({
   day,
+  remove,
   isEditing,
   onEdit,
   onDeleted,
 }: {
   day: DayRow;
+  remove: SkiDayActions["remove"];
   isEditing: boolean;
   onEdit: () => void;
   onDeleted: (message: string) => void;
@@ -154,7 +168,7 @@ function DayItem({
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
-                const result = await deleteSkiDay(day.id);
+                const result = await remove(day.id);
                 onDeleted(result?.ok ?? "Deleted.");
               })
             }
@@ -173,6 +187,7 @@ function DayForm({
   moods,
   today,
   editing,
+  actions,
   onCancel,
   onSaved,
   onUpdated,
@@ -181,6 +196,7 @@ function DayForm({
   moods: readonly MoodOption[];
   today: string;
   editing: DayRow | null;
+  actions: SkiDayActions;
   onCancel: () => void;
   onSaved: () => void;
   onUpdated: (message: string) => void;
@@ -195,7 +211,7 @@ function DayForm({
 
   function submit(formData: FormData) {
     startTransition(async () => {
-      const result = editing ? await updateSkiDay(editing.id, formData) : await logSkiDay(undefined, formData);
+      const result = editing ? await actions.update(editing.id, formData) : await actions.log(formData);
       if (editing && result?.ok) {
         onUpdated(result.ok);
         return;

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { GoogleSignInButton, SignOutButton } from "@/components/auth/ParentAuthButtons";
 import { BadgeGrid, SeasonTotals } from "@/components/kids/SeasonStatsView";
+import { query } from "@/lib/db";
 import { AVATARS, getParent, listKids, todayEastern, type Kid } from "@/lib/family";
 import { computeStats, listDays, seasonFor } from "@/lib/stats";
 import { addKid, createFamily, joinFamily, newKidCode, removeKid, resetKidPin } from "./actions";
@@ -86,6 +88,10 @@ async function ParentArea({ searchParams }: { searchParams: PageProps<"/parent">
   const { family } = parent;
   const kids = await listKids(family.id);
   const season = seasonFor(todayEastern());
+  const grownUps = await query<{ id: string; nickname: string; avatar: string }>(
+    "SELECT id, nickname, avatar FROM kids WHERE family_id = $1 AND parent_user_id IS NOT NULL ORDER BY created_at",
+    [family.id],
+  );
 
   return (
     <>
@@ -97,6 +103,17 @@ async function ParentArea({ searchParams }: { searchParams: PageProps<"/parent">
         </p>
         <SignOutButton />
       </div>
+
+      <Link
+        href="/parent/ski"
+        className="flex items-center justify-between rounded-3xl bg-gradient-to-r from-indigo-500 to-violet-500 p-5 text-white shadow-lg hover:opacity-95"
+      >
+        <span>
+          <span className="block text-2xl font-black">🎿 My ski days</span>
+          <span className="opacity-90">Log your own runs and earn badges too</span>
+        </span>
+        <span className="text-3xl">→</span>
+      </Link>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Panel title="🔑 Family code for kids">
@@ -117,6 +134,10 @@ async function ParentArea({ searchParams }: { searchParams: PageProps<"/parent">
           </p>
         </Panel>
       </div>
+
+      {grownUps.map((g) => (
+        <GrownUpPanel key={g.id} skier={g} season={season} />
+      ))}
 
       {kids.map((kid) => (
         <KidPanel key={kid.id} kid={kid} season={season} />
@@ -158,6 +179,29 @@ async function ParentArea({ searchParams }: { searchParams: PageProps<"/parent">
         </form>
       </Panel>
     </>
+  );
+}
+
+async function GrownUpPanel({
+  skier,
+  season,
+}: {
+  skier: { id: string; nickname: string; avatar: string };
+  season: ReturnType<typeof seasonFor>;
+}) {
+  const days = await listDays(skier.id, season.start, season.end);
+  const stats = computeStats(days, season.label);
+  return (
+    <Panel>
+      <div className="mb-4 flex items-center gap-3">
+        <span className="text-5xl">{skier.avatar}</span>
+        <div>
+          <h2 className="text-2xl font-black">{skier.nickname}</h2>
+          <p className="text-sm text-slate-500">Grown-up · Season {stats.season}</p>
+        </div>
+      </div>
+      <SeasonTotals stats={stats} />
+    </Panel>
   );
 }
 

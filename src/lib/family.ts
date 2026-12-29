@@ -80,11 +80,45 @@ export async function getParent(): Promise<ParentContext | null> {
   };
 }
 
+/**
+ * The signed-in parent's own skier profile (for logging their ski days),
+ * created on first use. Returns null if not signed in or not in a family yet.
+ */
+export async function getParentSkier(): Promise<{ id: string; nickname: string; avatar: string; family_id: string } | null> {
+  const parent = await getParent();
+  if (!parent?.family) return null;
+  const existing = await queryOne<{ id: string; nickname: string; avatar: string; family_id: string }>(
+    "SELECT id, nickname, avatar, family_id FROM kids WHERE parent_user_id = $1",
+    [parent.user.id],
+  );
+  if (existing) return existing;
+
+  // Use their first name; add a number if a kid already has that nickname.
+  const base = (parent.user.name.split(" ")[0] || "Parent").slice(0, 20);
+  for (let i = 0; i < 5; i++) {
+    const nickname = i === 0 ? base : `${base} ${i + 1}`;
+    const created = await queryOne<{ id: string; nickname: string; avatar: string; family_id: string }>(
+      `INSERT INTO kids (family_id, nickname, avatar, parent_user_id)
+       VALUES ($1, $2, '🏔️', $3)
+       ON CONFLICT DO NOTHING
+       RETURNING id, nickname, avatar, family_id`,
+      [parent.family.id, nickname, parent.user.id],
+    );
+    if (created) return created;
+    const raced = await queryOne<{ id: string; nickname: string; avatar: string; family_id: string }>(
+      "SELECT id, nickname, avatar, family_id FROM kids WHERE parent_user_id = $1",
+      [parent.user.id],
+    );
+    if (raced) return raced;
+  }
+  return null;
+}
+
 // ---------- Kids ----------
 
 export async function listKids(familyId: string): Promise<Kid[]> {
   return query<Kid>(
-    "SELECT id, family_id, nickname, avatar, coalesce(locked_until > now(), false) AS locked FROM kids WHERE family_id = $1 ORDER BY created_at",
+    "SELECT id, family_id, nickname, avatar, coalesce(locked_until > now(), false) AS locked FROM kids WHERE family_id = $1 AND parent_user_id IS NULL ORDER BY created_at",
     [familyId],
   );
 }
@@ -100,7 +134,7 @@ export type PinResult = { ok: true } | { ok: false; reason: "wrong" | "locked"; 
 /** Check a kid's PIN with a lockout after too many wrong tries; on success start a session. */
 export async function loginKid(familyId: string, kidId: string, pin: string): Promise<PinResult> {
   const kid = await queryOne<{ id: string; pin_hash: string; failed_attempts: number; locked_until: Date | null }>(
-    "SELECT id, pin_hash, failed_attempts, locked_until FROM kids WHERE id = $1 AND family_id = $2",
+    "SELECT id, pin_hash, failed_attempts, locked_until FROM kids WHERE id = $1 AND family_id = $2 AND parent_user_id IS NULL AND pin_hash IS NOT NULL",
     [kidId, familyId],
   );
   if (!kid) return { ok: false, reason: "wrong" };
