@@ -17,10 +17,14 @@ A kid-friendly web app showing current conditions at favorite ski resorts and a 
 Run `npm run lint` and `npm run build` before declaring work done; CI runs the same checks on every PR.
 
 ## Workflow rules
-- Never commit or push directly to `main`. Work on a branch (`feat/…`, `fix/…`, `chore/…`) and open a pull request.
-- Never merge PRs; the owner reviews and merges.
-- Keep PRs small and focused, one feature or fix each.
+- For now, commit straight to `main` with no PRs and no branch protection; the owner reviews commits. Every push to `main` deploys to production, so run lint and build first and keep each commit small, focused, and clearly described.
+- Use a branch and a PR only when the owner asks (e.g. for a risky change they want to preview first).
 - Never commit secrets. Use `.env.local` locally and Vercel environment variables in production.
+
+## Data sources
+- Weather, 5-day history, and the 16-day forecast come from Open-Meteo, via `src/lib/weather.ts` (cached with `"use cache"`).
+- Trail and lift counts are entered by hand in `src/data/trail-status.json`. Resort sites block automated requests, and OnTheSnow's terms forbid scraping (the licensed route is the Mountain News API). Never scrape resort or OnTheSnow pages.
+- Resort facts and official links live in `src/data/resorts.ts`.
 
 ## Product rules
 - The audience is kids: use big touch targets, simple words, icons and color for meaning, and minimal text.

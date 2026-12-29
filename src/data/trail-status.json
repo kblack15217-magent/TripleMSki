@@ -1,0 +1,24 @@
+{
+  "_howTo": "Copy today's numbers from each resort's official Lift & Terrain Status page. Set updatedOn to today's date (YYYY-MM-DD). Leave open counts as null if unknown. Numbers older than today show as 'check today's report'.",
+  "hidden-valley": {
+    "trailsOpen": null,
+    "trailsTotal": 32,
+    "liftsOpen": null,
+    "liftsTotal": 8,
+    "updatedOn": null
+  },
+  "seven-springs": {
+    "trailsOpen": null,
+    "trailsTotal": 47,
+    "liftsOpen": null,
+    "liftsTotal": 14,
+    "updatedOn": null
+  },
+  "laurel-mountain": {
+    "trailsOpen": null,
+    "trailsTotal": 19,
+    "liftsOpen": null,
+    "liftsTotal": 1,
+    "updatedOn": null
+  }
+}
