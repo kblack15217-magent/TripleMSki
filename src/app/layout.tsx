@@ -26,13 +26,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${nunito.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <header className="bg-gradient-to-r from-sky-500 to-indigo-500 text-white">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4">
             <Link href="/" className="text-2xl font-black tracking-tight sm:text-3xl">
               ⛷️ TripleMSki
             </Link>
             <nav className="flex items-center gap-2 text-sm font-bold sm:text-base">
               <Link href="/kids" className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">
                 📊 My Stats
+              </Link>
+              <Link href="/family" className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">
+                🏆 Family
               </Link>
               <Link href="/parent" className="rounded-xl px-3 py-2 hover:bg-white/20">
                 Grown-ups

@@ -1,4 +1,4 @@
-// Adds a test family + kid to the LOCAL DEV database (Neon "dev" branch) only.
+// Adds a test family + kids to the LOCAL DEV database (Neon "dev" branch) only.
 // Usage: npm run db:seed-dev
 //   Family code: TESTKD   Kid: Tester 🦊   PIN: 2468
 // Reads only .env.development.local, so it can't touch production.
@@ -24,5 +24,21 @@ await client.query(
    ON CONFLICT (family_id, nickname) DO UPDATE SET pin_hash = EXCLUDED.pin_hash, failed_attempts = 0, locked_until = NULL`,
   [rows[0].id, pinHash],
 );
+// Two more skiers with a few days each, so the family leaderboard has something to rank.
+for (const [nickname, avatar, runs] of [["Zippy", "🐧", [12, 9]], ["Frosty", "🐻", [32]]]) {
+  await client.query(
+    `INSERT INTO kids (family_id, nickname, avatar, pin_hash) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (family_id, nickname) DO NOTHING`,
+    [rows[0].id, nickname, avatar, pinHash],
+  );
+  for (const [i, n] of runs.entries()) {
+    await client.query(
+      `INSERT INTO ski_days (kid_id, day, resort_slug, runs)
+       SELECT id, current_date - $3::int, 'seven-springs', $4 FROM kids WHERE family_id = $1 AND nickname = $2
+       ON CONFLICT DO NOTHING`,
+      [rows[0].id, nickname, i + 1, n],
+    );
+  }
+}
 await client.end();
 console.log("Seeded dev: family code TESTKD, kid Tester, PIN 2468");
