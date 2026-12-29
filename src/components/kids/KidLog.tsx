@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { trailsByResort } from "@/data/trails";
 import { NOTE_MAX } from "@/lib/notes";
 import type { FormState } from "@/lib/skidays";
 
@@ -33,45 +34,80 @@ type Props = {
   moods: readonly MoodOption[];
   today: string;
   days: DayRow[];
-  /** Server-rendered season stats and badges, shown beside the form. */
-  sidebar: React.ReactNode;
+  /** Server-rendered season totals, shown first. */
+  stats: React.ReactNode;
+  /** Server-rendered badges, shown under the log button. */
+  badges: React.ReactNode;
   /** Server actions for whoever is signed in (kid or parent). */
   actions: SkiDayActions;
   /** Wording for grown-ups vs kids. */
   emptyText?: string;
 };
 
-export function KidLog({ resorts, moods, today, days, sidebar, actions, emptyText }: Props) {
+export function KidLog({ resorts, moods, today, days, stats, badges, actions, emptyText }: Props) {
+  const [logging, setLogging] = useState(false);
   const [editing, setEditing] = useState<DayRow | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const formRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const formOpen = logging || editing !== null;
+
+  function openForm(day: DayRow | null) {
+    setSaved(null);
+    setFlash(null);
+    setEditing(day);
+    setLogging(day === null);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeForm() {
+    setEditing(null);
+    setLogging(false);
+  }
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section
-          ref={formRef}
-          className={`scroll-mt-4 rounded-3xl bg-white p-5 shadow-md ring-1 ${editing ? "ring-4 ring-amber-300" : "ring-slate-200"}`}
-        >
-          <h2 className="mb-4 text-2xl font-black">{editing ? "✏️ Edit ski day" : "📝 Log a ski day"}</h2>
-          <DayForm
-            // A new key resets the form whenever we switch between new and editing.
-            key={editing?.id ?? "new"}
-            resorts={resorts}
-            moods={moods}
-            today={today}
-            editing={editing}
-            actions={actions}
-            onCancel={() => setEditing(null)}
-            onSaved={() => setFlash(null)}
-            onUpdated={(message) => {
-              setEditing(null);
-              setFlash(message);
-            }}
-          />
-        </section>
-        <div className="space-y-6">{sidebar}</div>
+      {stats}
+
+      <div ref={formRef} className="scroll-mt-4 space-y-3">
+        {saved && (
+          <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-center text-lg font-bold text-emerald-700">
+            {saved}
+          </p>
+        )}
+        {formOpen ? (
+          <section
+            className={`rounded-3xl bg-white p-5 shadow-md ${editing ? "ring-4 ring-amber-300" : "ring-1 ring-slate-200"}`}
+          >
+            <h2 className="mb-4 text-2xl font-black">{editing ? "✏️ Edit ski day" : "📝 Log a new day"}</h2>
+            <DayForm
+              // A new key resets the form whenever we switch between new and editing.
+              key={editing?.id ?? "new"}
+              resorts={resorts}
+              moods={moods}
+              today={today}
+              editing={editing}
+              actions={actions}
+              onCancel={closeForm}
+              onDone={(message) => {
+                closeForm();
+                setSaved(message);
+                formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+            />
+          </section>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openForm(null)}
+            className="w-full rounded-3xl bg-emerald-500 py-6 text-2xl font-black text-white shadow-md hover:bg-emerald-600"
+          >
+            ➕ Log a new day
+          </button>
+        )}
       </div>
+
+      {badges}
 
       <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
         <h2 className="mb-4 text-2xl font-black">🗓️ My ski days</h2>
@@ -87,13 +123,10 @@ export function KidLog({ resorts, moods, today, days, sidebar, actions, emptyTex
                 remove={actions.remove}
                 updateNote={actions.updateNote}
                 isEditing={editing?.id === d.id}
-                onEdit={() => {
-                  setFlash(null);
-                  setEditing(d);
-                  formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
+                onEdit={() => openForm(d)}
                 onDeleted={(message) => {
-                  if (editing?.id === d.id) setEditing(null);
+                  if (editing?.id === d.id) closeForm();
+                  setSaved(null);
                   setFlash(message);
                 }}
               />
@@ -274,6 +307,9 @@ function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["
   );
 }
 
+/** Dropdown value that switches to typing a trail name. */
+const OTHER_TRAIL = "__other";
+
 function DayForm({
   resorts,
   moods,
@@ -281,8 +317,7 @@ function DayForm({
   editing,
   actions,
   onCancel,
-  onSaved,
-  onUpdated,
+  onDone,
 }: {
   resorts: ResortOption[];
   moods: readonly MoodOption[];
@@ -290,37 +325,57 @@ function DayForm({
   editing: DayRow | null;
   actions: SkiDayActions;
   onCancel: () => void;
-  onSaved: () => void;
-  onUpdated: (message: string) => void;
+  onDone: (message: string) => void;
 }) {
   const [resort, setResort] = useState(editing?.resort_slug ?? resorts[0]?.slug ?? "");
   const [runs, setRuns] = useState(editing?.runs ?? 5);
   const [mood, setMood] = useState(editing?.mood ?? "");
   const [trail, setTrail] = useState(editing?.favorite_trail ?? "");
+  const trails = trailsByResort[resort] ?? [];
+  // Names that aren't on our list (typed in, or saved before the list existed) use the text box.
+  const [typing, setTyping] = useState(trail !== "" && !trails.includes(trail));
   const [day, setDay] = useState(editing?.day ?? today);
   const [state, setState] = useState<FormState>(undefined);
   const [pending, startTransition] = useTransition();
 
-  function submit(formData: FormData) {
+  // onSubmit, not a form action: React resets the form after an action, which would
+  // blank the trail dropdown when saving fails.
+  function submit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const result = editing ? await actions.update(editing.id, formData) : await actions.log(formData);
-      if (editing && result?.ok) {
-        onUpdated(result.ok);
-        return;
-      }
-      setState(result);
-      if (result?.ok) {
-        setTrail("");
-        onSaved();
-      }
+      if (result?.ok) onDone(result.ok);
+      else setState(result);
     });
   }
 
+  function pickResort(slug: string) {
+    if (slug === resort) return;
+    setResort(slug);
+    // The old trail belongs to the other mountain.
+    setTrail("");
+    setTyping(false);
+  }
+
   return (
-    <form action={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5">
       <input type="hidden" name="resort" value={resort} />
       <input type="hidden" name="runs" value={runs} />
       <input type="hidden" name="mood" value={mood} />
+      <input type="hidden" name="trail" value={trail} />
+
+      <label className="block">
+        <span className="mb-2 block font-black">Which day?</span>
+        <input
+          type="date"
+          name="day"
+          value={day}
+          max={today}
+          onChange={(e) => setDay(e.target.value)}
+          className="rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg"
+        />
+      </label>
 
       <fieldset>
         <legend className="mb-2 font-black">Where did you ski?</legend>
@@ -329,7 +384,7 @@ function DayForm({
             <button
               key={r.slug}
               type="button"
-              onClick={() => setResort(r.slug)}
+              onClick={() => pickResort(r.slug)}
               aria-pressed={resort === r.slug}
               className={`rounded-2xl px-2 py-3 text-sm font-bold ring-2 ${
                 resort === r.slug ? "bg-sky-500 text-white ring-sky-500" : "bg-white ring-slate-200"
@@ -355,17 +410,38 @@ function DayForm({
         </div>
       </fieldset>
 
-      <label className="block">
-        <span className="mb-2 block font-black">Favorite trail today? (optional)</span>
-        <input
-          name="trail"
-          maxLength={60}
-          value={trail}
-          onChange={(e) => setTrail(e.target.value)}
-          placeholder="e.g. Wagner Bowl"
-          className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
-        />
-      </label>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="mb-2 block font-black">Favorite trail? (optional)</span>
+          <select
+            value={typing ? OTHER_TRAIL : trail}
+            onChange={(e) => {
+              const other = e.target.value === OTHER_TRAIL;
+              setTyping(other);
+              setTrail(other ? "" : e.target.value);
+            }}
+            className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
+          >
+            <option value="">Pick a trail</option>
+            {trails.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+            <option value={OTHER_TRAIL}>Something else…</option>
+          </select>
+        </label>
+        {typing && (
+          <input
+            aria-label="Trail name"
+            maxLength={60}
+            value={trail}
+            onChange={(e) => setTrail(e.target.value)}
+            placeholder="Type the trail name"
+            className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
+          />
+        )}
+      </div>
 
       <fieldset>
         <legend className="mb-2 font-black">How did it feel?</legend>
@@ -388,32 +464,17 @@ function DayForm({
         </div>
       </fieldset>
 
-      <label className="block">
-        <span className="mb-2 block font-black">Which day?</span>
-        <input
-          type="date"
-          name="day"
-          value={day}
-          max={today}
-          onChange={(e) => setDay(e.target.value)}
-          className="rounded-2xl border-2 border-slate-200 px-4 py-2 text-lg"
-        />
-      </label>
-
       {state?.error && <p className="font-bold text-rose-600">{state.error}</p>}
-      {state?.ok && <p className="font-bold text-emerald-600">{state.ok}</p>}
 
       <div className="flex gap-3">
-        {editing && (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={pending}
-            className="rounded-2xl bg-slate-100 px-5 py-4 text-lg font-bold hover:bg-slate-200"
-          >
-            Cancel
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={pending}
+          className="rounded-2xl bg-slate-100 px-5 py-4 text-lg font-bold hover:bg-slate-200"
+        >
+          Cancel
+        </button>
         <button
           disabled={pending}
           className="flex-1 rounded-2xl bg-emerald-500 py-4 text-xl font-black text-white hover:bg-emerald-600 disabled:opacity-60"

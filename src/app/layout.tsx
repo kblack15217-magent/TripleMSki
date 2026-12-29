@@ -53,6 +53,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               (CC BY 4.0). Snow ratings are our best guess from weather models. Always check the
               resort&apos;s official report before you go.
             </p>
+            <p>
+              Trail names ©{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                className="underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                OpenStreetMap contributors
+              </a>
+              .
+            </p>
             <p>TripleMSki isn&apos;t connected to any of these resorts.</p>
           </div>
         </footer>

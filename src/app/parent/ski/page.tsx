@@ -92,20 +92,20 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
         days={rows}
         actions={{ log: logParentDay, update: updateParentDay, updateNote: updateParentDayNote, remove: deleteParentDay }}
         emptyText="No ski days yet this season. Time to keep up with the kids! ⛷️"
-        sidebar={
-          <>
-            <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-              <h2 className="mb-4 text-2xl font-black">📊 My season</h2>
-              <SeasonTotals stats={stats} />
-              {stats.favoriteResort && (
-                <p className="mt-3 text-center font-bold text-slate-600">❤️ Favorite mountain: {stats.favoriteResort}</p>
-              )}
-            </section>
-            <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-              <h2 className="mb-4 text-2xl font-black">🏅 My badges</h2>
-              <BadgeGrid stats={stats} />
-            </section>
-          </>
+        stats={
+          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+            <h2 className="mb-4 text-2xl font-black">📊 My season</h2>
+            <SeasonTotals stats={stats} />
+            {stats.favoriteResort && (
+              <p className="mt-3 text-center font-bold text-slate-600">❤️ Favorite mountain: {stats.favoriteResort}</p>
+            )}
+          </section>
+        }
+        badges={
+          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+            <h2 className="mb-4 text-2xl font-black">🏅 My badges</h2>
+            <BadgeGrid stats={stats} />
+          </section>
         }
       />
     </div>
