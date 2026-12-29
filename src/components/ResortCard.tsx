@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Resort } from "@/data/resorts";
 import { assessConditions, describeWeather, getTrailStatus } from "@/lib/conditions";
+import { buildOutlook } from "@/lib/outlook";
 import { getResortWeather } from "@/lib/weather";
 import { HistoryStrip, Stars, TrailCount } from "./ConditionsBits";
+import { OutlookBrief } from "./OutlookBits";
 
 export async function ResortCard({ resort }: { resort: Resort }) {
   const weather = await getResortWeather(resort.latitude, resort.longitude);
@@ -51,6 +53,8 @@ export async function ResortCard({ resort }: { resort: Resort }) {
           )}
         </section>
 
+        <OutlookBrief outlook={buildOutlook(weather)} slug={resort.slug} name={resort.shortName} />
+
         <section aria-label="Last 5 days">
           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
             Last 5 days
@@ -58,7 +62,7 @@ export async function ResortCard({ resort }: { resort: Resort }) {
           <HistoryStrip days={weather.past} />
         </section>
 
-        <nav className="mt-auto grid grid-cols-3 gap-2 text-center font-bold">
+        <nav className="mt-auto grid grid-cols-2 gap-2 text-center font-bold">
           <Link
             href={`/resorts/${resort.slug}`}
             className="rounded-2xl bg-slate-100 px-2 py-3 hover:bg-slate-200"
@@ -66,14 +70,6 @@ export async function ResortCard({ resort }: { resort: Resort }) {
             📋
             <br />
             Details
-          </Link>
-          <Link
-            href={`/resorts/${resort.slug}/forecast`}
-            className="rounded-2xl bg-slate-100 px-2 py-3 hover:bg-slate-200"
-          >
-            📅
-            <br />
-            Forecast
           </Link>
           <a
             href={resort.links.cams}
