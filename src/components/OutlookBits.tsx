@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { dayName, describeWeather, forecastConfidence, shortDate } from "@/lib/conditions";
 import { FAR_AWAY, type ResortOutlook, type ScoredDay, type WeekOutlook } from "@/lib/outlook";
+import { whatToWear, type WearItem } from "@/lib/outfit";
+import { DayPicker } from "./DayPicker";
 
 export const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -11,26 +13,64 @@ function worstReason(day: ScoredDay): { icon: string; text: string } {
   return problem ?? { icon: "😐", text: "Nothing special" };
 }
 
-/** One small day square in a mountain's tile. */
-function DayTile({ day, icon, label, className }: { day: ScoredDay; icon: string; label: string; className: string }) {
+/** What's inside a small day square. Spans only, because some squares are buttons. */
+function DayFace({ day, icon, label }: { day: ScoredDay; icon: string; label: string }) {
   const w = describeWeather(day.weatherCode);
   const confidence = forecastConfidence(day.daysAhead);
   return (
-    <li className={`flex flex-col rounded-2xl px-1 py-2 ring-2 ${className}`}>
-      <p className="text-2xl" role="img" aria-label={label} title={label}>
+    <>
+      <span className="text-2xl" role="img" aria-label={label} title={label}>
         {icon}
-      </p>
-      <p className="font-black">{dayName(day.date)}</p>
-      <p className="text-xs font-semibold text-slate-600">{shortDate(day.date)}</p>
-      <p className="font-bold">
+      </span>
+      <span className="font-black">{dayName(day.date)}</span>
+      <span className="text-xs font-semibold text-slate-600">{shortDate(day.date)}</span>
+      <span className="font-bold">
         <span role="img" aria-label={w.label}>
           {w.icon}
         </span>{" "}
         {day.highF}°
-      </p>
-      <p className={`mx-auto mt-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${confidence.className}`}>
+      </span>
+      <span className={`mt-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${confidence.className}`}>
         {confidence.label}
+      </span>
+    </>
+  );
+}
+
+/** What to wear on one day, shown when a best day is tapped. */
+function WhatToWear({ day }: { day: ScoredDay }) {
+  const outfit = whatToWear(day);
+  return (
+    <>
+      <p className="text-sm font-bold text-slate-600">
+        What to wear {dayName(day.date, "long")}, {shortDate(day.date)}
       </p>
+      <p className="text-lg font-black text-sky-800">{outfit.headline}</p>
+      <p className="text-sm font-semibold text-slate-600">Feels like about {outfit.feelsLikeF}° outside</p>
+      <ul className="mt-2 space-y-1.5 font-semibold">
+        {outfit.items.map((item) => (
+          <WearRow key={item.text} {...item} />
+        ))}
+      </ul>
+      {outfit.tips.length > 0 && (
+        <ul className="mt-3 space-y-1.5 border-t border-sky-200 pt-3 text-sm font-semibold text-slate-700">
+          {outfit.tips.map((tip) => (
+            <WearRow key={tip.text} {...tip} />
+          ))}
+        </ul>
+      )}
+      {day.daysAhead > 3 && (
+        <p className="mt-3 text-sm font-semibold text-slate-600">🔮 The weather could change. Check again the night before!</p>
+      )}
+    </>
+  );
+}
+
+function WearRow({ icon, text }: WearItem) {
+  return (
+    <li className="flex gap-2">
+      <span aria-hidden>{icon}</span>
+      <span>{text}</span>
     </li>
   );
 }
@@ -49,19 +89,24 @@ export function OutlookBrief({ outlook, slug, name }: { outlook: ResortOutlook; 
         ))}
       </ul>
 
-      <p className="mb-2 mt-3 font-black">🏆 Best days to ski</p>
-      <ol className="grid grid-cols-3 gap-2 text-center">
-        {outlook.best.map((d, i) => (
-          <DayTile key={d.date} day={d} icon={MEDALS[i]} label={`Number ${i + 1}`} className="bg-sky-50 ring-sky-200" />
-        ))}
-      </ol>
+      <p className="mt-3 font-black">🏆 Best days to ski</p>
+      <p className="mb-2 text-sm font-semibold text-slate-600">👆 Tap a day to see what to wear</p>
+      <DayPicker
+        days={outlook.best.map((d, i) => ({
+          id: d.date,
+          face: <DayFace day={d} icon={MEDALS[i]} label={`Number ${i + 1}`} />,
+          details: <WhatToWear day={d} />,
+        }))}
+      />
 
       <p className="mb-2 mt-3 font-black">👎 Worst days to ski</p>
       <ol className="grid grid-cols-3 gap-2 text-center">
         {outlook.worst.map((d) => {
           const reason = worstReason(d);
           return (
-            <DayTile key={d.date} day={d} icon={reason.icon} label={reason.text} className="bg-rose-50 ring-rose-200" />
+            <li key={d.date} className="flex flex-col items-center rounded-2xl bg-rose-50 px-1 py-2 ring-2 ring-rose-200">
+              <DayFace day={d} icon={reason.icon} label={reason.text} />
+            </li>
           );
         })}
       </ol>
