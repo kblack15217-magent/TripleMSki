@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { AVATARS, getParentSkier } from "@/lib/family";
-import { deleteDay, logDay, updateDay, type FormState } from "@/lib/skidays";
+import { deleteDay, logDay, updateDay, updateNote, type FormState } from "@/lib/skidays";
 
 // Ski-day actions for the signed-in parent's own profile.
 
@@ -29,6 +29,13 @@ export async function logParentDay(formData: FormData): Promise<FormState> {
 export async function updateParentDay(id: string, formData: FormData): Promise<FormState> {
   const skier = await requireParentSkier();
   const result = await updateDay(skier.id, id, formData);
+  refresh();
+  return result;
+}
+
+export async function updateParentDayNote(id: string, text: string): Promise<FormState> {
+  const skier = await requireParentSkier();
+  const result = await updateNote(skier.id, id, text);
   refresh();
   return result;
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { NOTE_MAX } from "@/lib/notes";
 import type { FormState } from "@/lib/skidays";
 
 export type SkiDayActions = {
   log: (formData: FormData) => Promise<FormState>;
   update: (id: string, formData: FormData) => Promise<FormState>;
+  updateNote: (id: string, text: string) => Promise<FormState>;
   remove: (id: string) => Promise<FormState>;
 };
 
@@ -23,6 +25,7 @@ export type DayRow = {
   favorite_trail: string | null;
   mood: string | null;
   moodEmoji: string;
+  notes: string | null;
 };
 
 type Props = {
@@ -82,6 +85,7 @@ export function KidLog({ resorts, moods, today, days, sidebar, actions, emptyTex
                 key={d.id}
                 day={d}
                 remove={actions.remove}
+                updateNote={actions.updateNote}
                 isEditing={editing?.id === d.id}
                 onEdit={() => {
                   setFlash(null);
@@ -104,12 +108,14 @@ export function KidLog({ resorts, moods, today, days, sidebar, actions, emptyTex
 function DayItem({
   day,
   remove,
+  updateNote,
   isEditing,
   onEdit,
   onDeleted,
 }: {
   day: DayRow;
   remove: SkiDayActions["remove"];
+  updateNote: SkiDayActions["updateNote"];
   isEditing: boolean;
   onEdit: () => void;
   onDeleted: (message: string) => void;
@@ -152,6 +158,8 @@ function DayItem({
         )}
       </div>
 
+      <DayNote day={day} updateNote={updateNote} />
+
       {confirming && (
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-rose-50 p-3">
           <p className="mr-auto font-bold text-rose-700">Delete this ski day? You can&apos;t undo it.</p>
@@ -179,6 +187,90 @@ function DayItem({
         </div>
       )}
     </li>
+  );
+}
+
+/** The note on a ski day. Saves by itself, without touching the rest of the day. */
+function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["updateNote"] }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [state, setState] = useState<FormState>(undefined);
+  const [pending, startTransition] = useTransition();
+  const where = `${day.resortName} on ${day.dayLabel}`;
+
+  function save() {
+    startTransition(async () => {
+      const result = await updateNote(day.id, text);
+      setState(result);
+      if (result?.ok) setOpen(false);
+    });
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-2 sm:ml-12">
+        <button
+          type="button"
+          onClick={() => {
+            setText(day.notes ?? "");
+            setState(undefined);
+            setOpen(true);
+          }}
+          aria-label={`${day.notes ? "Edit" : "Add"} note for ${where}${day.notes ? `: ${day.notes}` : ""}`}
+          className={`min-h-12 rounded-2xl px-4 py-3 text-left ${
+            day.notes
+              ? "w-full whitespace-pre-wrap break-words bg-amber-50 hover:bg-amber-100"
+              : "bg-sky-50 font-bold text-sky-700 hover:bg-sky-100"
+          }`}
+        >
+          📒 {day.notes ?? "Add a note"}
+        </button>
+        {state?.ok && (
+          <p role="status" className="mt-1 text-sm font-bold text-emerald-600">
+            {state.ok}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-2 rounded-2xl bg-amber-50 p-3 sm:ml-12">
+      <textarea
+        autoFocus
+        rows={3}
+        maxLength={NOTE_MAX}
+        value={text}
+        disabled={pending}
+        onChange={(e) => setText(e.target.value)}
+        aria-label={`Note for ${where}`}
+        placeholder="What was fun today?"
+        className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
+      />
+      {state?.error && (
+        <p role="alert" className="font-bold text-rose-600">
+          {state.error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setOpen(false)}
+          className="min-h-12 rounded-xl bg-white px-4 py-2 font-bold ring-1 ring-slate-300"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={save}
+          className="min-h-12 rounded-xl bg-emerald-500 px-5 py-2 font-black text-white hover:bg-emerald-600 disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Save note"}
+        </button>
+      </div>
+    </div>
   );
 }
 

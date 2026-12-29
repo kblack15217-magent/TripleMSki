@@ -21,6 +21,7 @@ export type SkiDay = {
   runs: number;
   favorite_trail: string | null;
   mood: string | null;
+  notes: string | null;
 };
 
 /** Ski seasons run Aug 1 – Jul 31, so Dec 2026 and Mar 2027 are both "2026–27". */
@@ -36,7 +37,7 @@ export function seasonFor(date: string): { label: string; start: string; end: st
 
 export async function listDays(kidId: string, from: string, to: string): Promise<SkiDay[]> {
   return query<SkiDay>(
-    `SELECT id, to_char(day, 'YYYY-MM-DD') AS day, resort_slug, runs, favorite_trail, mood
+    `SELECT id, to_char(day, 'YYYY-MM-DD') AS day, resort_slug, runs, favorite_trail, mood, notes
        FROM ski_days
       WHERE kid_id = $1 AND day BETWEEN $2 AND $3
       ORDER BY day DESC, created_at DESC`,

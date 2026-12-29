@@ -7,7 +7,7 @@ import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
 import { getKid, todayEastern } from "@/lib/family";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
-import { deleteSkiDay, kidLogout, logSkiDay, updateSkiDay } from "../kids/actions";
+import { deleteSkiDay, kidLogout, logSkiDay, updateSkiDay, updateSkiDayNote } from "../kids/actions";
 
 export const metadata: Metadata = { title: "My ski days" };
 
@@ -59,7 +59,7 @@ async function KidDashboard() {
         moods={MOODS}
         today={today}
         days={rows}
-        actions={{ log: logSkiDay, update: updateSkiDay, remove: deleteSkiDay }}
+        actions={{ log: logSkiDay, update: updateSkiDay, updateNote: updateSkiDayNote, remove: deleteSkiDay }}
         sidebar={
           <>
             <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">

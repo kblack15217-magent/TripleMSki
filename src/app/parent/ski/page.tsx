@@ -8,7 +8,7 @@ import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
 import { AVATARS, getParentSkier, todayEastern } from "@/lib/family";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
-import { deleteParentDay, logParentDay, updateParentDay, updateParentProfile } from "../ski-actions";
+import { deleteParentDay, logParentDay, updateParentDay, updateParentDayNote, updateParentProfile } from "../ski-actions";
 
 export const metadata: Metadata = { title: "My ski days (grown-up)" };
 
@@ -90,7 +90,7 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
         moods={MOODS}
         today={today}
         days={rows}
-        actions={{ log: logParentDay, update: updateParentDay, remove: deleteParentDay }}
+        actions={{ log: logParentDay, update: updateParentDay, updateNote: updateParentDayNote, remove: deleteParentDay }}
         emptyText="No ski days yet this season. Time to keep up with the kids! ⛷️"
         sidebar={
           <>

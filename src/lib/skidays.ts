@@ -2,6 +2,7 @@ import "server-only";
 import { resorts } from "@/data/resorts";
 import { query } from "./db";
 import { todayEastern } from "./family";
+import { NOTE_MAX } from "./notes";
 import { MOODS } from "./stats";
 
 // Shared ski-day logic for any skier (kid or parent). Callers must have already
@@ -68,6 +69,19 @@ export async function updateDay(skierId: string, dayId: string, formData: FormDa
     throw err;
   }
   return { ok: "Updated! ✏️" };
+}
+
+/** Change only the note on a ski day. An empty note clears it. */
+export async function updateNote(skierId: string, dayId: string, text: string): Promise<FormState> {
+  const notes = String(text ?? "").trim();
+  if (notes.length > NOTE_MAX) return { error: `That note is too long. Keep it under ${NOTE_MAX} letters.` };
+
+  const rows = await query(
+    "UPDATE ski_days SET notes = $3, updated_at = now() WHERE id = $1 AND kid_id = $2 RETURNING id",
+    [dayId, skierId, notes || null],
+  );
+  if (rows.length === 0) return { error: "Couldn't find that ski day. It may have been deleted." };
+  return { ok: notes ? "Note saved! 📒" : "Note cleared." };
 }
 
 export async function deleteDay(skierId: string, dayId: string): Promise<FormState> {

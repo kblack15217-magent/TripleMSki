@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { FAMILY_DEVICE_COOKIE, findFamilyByKidCode, getKid, loginKid, logoutKid } from "@/lib/family";
-import { deleteDay, logDay, updateDay, type FormState } from "@/lib/skidays";
+import { deleteDay, logDay, updateDay, updateNote, type FormState } from "@/lib/skidays";
 
 
 export async function rememberFamily(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -54,6 +54,14 @@ export async function updateSkiDay(id: string, formData: FormData): Promise<Form
   const kid = await getKid();
   if (!kid) redirect("/kids");
   const result = await updateDay(kid.id, id, formData);
+  revalidatePath("/me");
+  return result;
+}
+
+export async function updateSkiDayNote(id: string, text: string): Promise<FormState> {
+  const kid = await getKid();
+  if (!kid) redirect("/kids");
+  const result = await updateNote(kid.id, id, text);
   revalidatePath("/me");
   return result;
 }
