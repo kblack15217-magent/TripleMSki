@@ -1,0 +1,331 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { deleteSkiDay, logSkiDay, updateSkiDay, type FormState } from "@/app/kids/actions";
+
+type ResortOption = { slug: string; shortName: string; emoji: string };
+type MoodOption = { value: string; emoji: string; label: string };
+
+export type DayRow = {
+  id: string;
+  day: string;
+  dayLabel: string;
+  resort_slug: string;
+  resortName: string;
+  resortEmoji: string;
+  runs: number;
+  favorite_trail: string | null;
+  mood: string | null;
+  moodEmoji: string;
+};
+
+type Props = {
+  resorts: ResortOption[];
+  moods: readonly MoodOption[];
+  today: string;
+  days: DayRow[];
+  /** Server-rendered season stats and badges, shown beside the form. */
+  sidebar: React.ReactNode;
+};
+
+export function KidLog({ resorts, moods, today, days, sidebar }: Props) {
+  const [editing, setEditing] = useState<DayRow | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const formRef = useRef<HTMLElement>(null);
+
+  return (
+    <>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section
+          ref={formRef}
+          className={`scroll-mt-4 rounded-3xl bg-white p-5 shadow-md ring-1 ${editing ? "ring-4 ring-amber-300" : "ring-slate-200"}`}
+        >
+          <h2 className="mb-4 text-2xl font-black">{editing ? "✏️ Edit ski day" : "📝 Log a ski day"}</h2>
+          <DayForm
+            // A new key resets the form whenever we switch between new and editing.
+            key={editing?.id ?? "new"}
+            resorts={resorts}
+            moods={moods}
+            today={today}
+            editing={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={() => setFlash(null)}
+            onUpdated={(message) => {
+              setEditing(null);
+              setFlash(message);
+            }}
+          />
+        </section>
+        <div className="space-y-6">{sidebar}</div>
+      </div>
+
+      <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+        <h2 className="mb-4 text-2xl font-black">🗓️ My ski days</h2>
+        {flash && <p className="mb-3 font-bold text-emerald-600">{flash}</p>}
+        {days.length === 0 ? (
+          <p className="text-slate-600">No ski days yet this season. Go make some tracks! ⛷️</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {days.map((d) => (
+              <DayItem
+                key={d.id}
+                day={d}
+                isEditing={editing?.id === d.id}
+                onEdit={() => {
+                  setFlash(null);
+                  setEditing(d);
+                  formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                onDeleted={(message) => {
+                  if (editing?.id === d.id) setEditing(null);
+                  setFlash(message);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function DayItem({
+  day,
+  isEditing,
+  onEdit,
+  onDeleted,
+}: {
+  day: DayRow;
+  isEditing: boolean;
+  onEdit: () => void;
+  onDeleted: (message: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <li className={`py-3 ${isEditing ? "rounded-2xl bg-amber-50 px-2" : ""}`}>
+      <div className="flex items-center gap-3">
+        <span className="text-3xl">{day.resortEmoji}</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-black">
+            {day.resortName} · {day.runs} run{day.runs === 1 ? "" : "s"} {day.moodEmoji}
+          </p>
+          <p className="truncate text-sm text-slate-500">
+            {day.dayLabel}
+            {day.favorite_trail && ` · ⭐ ${day.favorite_trail}`}
+          </p>
+        </div>
+        {!confirming && (
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="rounded-xl px-3 py-2 text-lg hover:bg-sky-50"
+              aria-label={`Edit ${day.resortName} on ${day.dayLabel}`}
+            >
+              ✏️
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="rounded-xl px-3 py-2 text-lg hover:bg-rose-50"
+              aria-label={`Delete ${day.resortName} on ${day.dayLabel}`}
+            >
+              🗑️
+            </button>
+          </div>
+        )}
+      </div>
+
+      {confirming && (
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-rose-50 p-3">
+          <p className="mr-auto font-bold text-rose-700">Delete this ski day? You can&apos;t undo it.</p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setConfirming(false)}
+            className="rounded-xl bg-white px-4 py-2 font-bold ring-1 ring-slate-300"
+          >
+            No, keep it
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await deleteSkiDay(day.id);
+                onDeleted(result?.ok ?? "Deleted.");
+              })
+            }
+            className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white disabled:opacity-60"
+          >
+            {pending ? "Deleting…" : "Yes, delete"}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function DayForm({
+  resorts,
+  moods,
+  today,
+  editing,
+  onCancel,
+  onSaved,
+  onUpdated,
+}: {
+  resorts: ResortOption[];
+  moods: readonly MoodOption[];
+  today: string;
+  editing: DayRow | null;
+  onCancel: () => void;
+  onSaved: () => void;
+  onUpdated: (message: string) => void;
+}) {
+  const [resort, setResort] = useState(editing?.resort_slug ?? resorts[0]?.slug ?? "");
+  const [runs, setRuns] = useState(editing?.runs ?? 5);
+  const [mood, setMood] = useState(editing?.mood ?? "");
+  const [trail, setTrail] = useState(editing?.favorite_trail ?? "");
+  const [day, setDay] = useState(editing?.day ?? today);
+  const [state, setState] = useState<FormState>(undefined);
+  const [pending, startTransition] = useTransition();
+
+  function submit(formData: FormData) {
+    startTransition(async () => {
+      const result = editing ? await updateSkiDay(editing.id, formData) : await logSkiDay(undefined, formData);
+      if (editing && result?.ok) {
+        onUpdated(result.ok);
+        return;
+      }
+      setState(result);
+      if (result?.ok) {
+        setTrail("");
+        onSaved();
+      }
+    });
+  }
+
+  return (
+    <form action={submit} className="space-y-5">
+      <input type="hidden" name="resort" value={resort} />
+      <input type="hidden" name="runs" value={runs} />
+      <input type="hidden" name="mood" value={mood} />
+
+      <fieldset>
+        <legend className="mb-2 font-black">Where did you ski?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {resorts.map((r) => (
+            <button
+              key={r.slug}
+              type="button"
+              onClick={() => setResort(r.slug)}
+              aria-pressed={resort === r.slug}
+              className={`rounded-2xl px-2 py-3 text-sm font-bold ring-2 ${
+                resort === r.slug ? "bg-sky-500 text-white ring-sky-500" : "bg-white ring-slate-200"
+              }`}
+            >
+              <span className="block text-2xl">{r.emoji}</span>
+              {r.shortName}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 font-black">How many runs?</legend>
+        <div className="flex items-center justify-center gap-4">
+          <StepButton onClick={() => setRuns((n) => Math.max(1, n - 1))} label="One less run">
+            −
+          </StepButton>
+          <span className="w-24 text-center text-6xl font-black tabular-nums">{runs}</span>
+          <StepButton onClick={() => setRuns((n) => Math.min(300, n + 1))} label="One more run">
+            +
+          </StepButton>
+        </div>
+      </fieldset>
+
+      <label className="block">
+        <span className="mb-2 block font-black">Favorite trail today? (optional)</span>
+        <input
+          name="trail"
+          maxLength={60}
+          value={trail}
+          onChange={(e) => setTrail(e.target.value)}
+          placeholder="e.g. Wagner Bowl"
+          className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
+        />
+      </label>
+
+      <fieldset>
+        <legend className="mb-2 font-black">How did it feel?</legend>
+        <div className="flex justify-between gap-2">
+          {moods.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setMood(mood === m.value ? "" : m.value)}
+              aria-pressed={mood === m.value}
+              title={m.label}
+              className={`flex-1 rounded-2xl py-2 text-3xl ring-2 ${
+                mood === m.value ? "bg-amber-100 ring-amber-400" : "bg-white ring-slate-200"
+              }`}
+            >
+              {m.emoji}
+              <span className="block text-xs font-bold">{m.label}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="block">
+        <span className="mb-2 block font-black">Which day?</span>
+        <input
+          type="date"
+          name="day"
+          value={day}
+          max={today}
+          onChange={(e) => setDay(e.target.value)}
+          className="rounded-2xl border-2 border-slate-200 px-4 py-2 text-lg"
+        />
+      </label>
+
+      {state?.error && <p className="font-bold text-rose-600">{state.error}</p>}
+      {state?.ok && <p className="font-bold text-emerald-600">{state.ok}</p>}
+
+      <div className="flex gap-3">
+        {editing && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={pending}
+            className="rounded-2xl bg-slate-100 px-5 py-4 text-lg font-bold hover:bg-slate-200"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          disabled={pending}
+          className="flex-1 rounded-2xl bg-emerald-500 py-4 text-xl font-black text-white hover:bg-emerald-600 disabled:opacity-60"
+        >
+          {pending ? "Saving…" : editing ? "Save changes ✏️" : "Save my ski day ✅"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function StepButton({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="h-16 w-16 rounded-full bg-sky-100 text-4xl font-black text-sky-700 active:bg-sky-200"
+    >
+      {children}
+    </button>
+  );
+}

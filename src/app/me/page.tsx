@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { DateLabel } from "@/components/ConditionsBits";
-import { LogDayForm } from "@/components/kids/LogDayForm";
+import { KidLog, type DayRow } from "@/components/kids/KidLog";
 import { BadgeGrid, SeasonTotals } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
+import { dayName, shortDate } from "@/lib/conditions";
 import { getKid, todayEastern } from "@/lib/family";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
-import { deleteSkiDay, kidLogout } from "../kids/actions";
+import { kidLogout } from "../kids/actions";
 
 export const metadata: Metadata = { title: "My ski days" };
 
@@ -28,6 +28,17 @@ async function KidDashboard() {
   const days = await listDays(kid.id, season.start, season.end);
   const stats = computeStats(days, season.label);
 
+  const rows: DayRow[] = days.map((d) => {
+    const r = getResort(d.resort_slug);
+    return {
+      ...d,
+      dayLabel: `${dayName(d.day)} ${shortDate(d.day)}`,
+      resortName: r?.shortName ?? d.resort_slug,
+      resortEmoji: r?.emoji ?? "⛷️",
+      moodEmoji: moodEmoji(d.mood),
+    };
+  });
+
   return (
     <div className="space-y-6">
       <header className="flex items-center justify-between rounded-3xl bg-gradient-to-r from-sky-500 to-indigo-500 p-5 text-white shadow-lg">
@@ -43,66 +54,29 @@ async function KidDashboard() {
         </form>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-          <h2 className="mb-4 text-2xl font-black">📝 Log a ski day</h2>
-          <LogDayForm
-            resorts={resorts.map(({ slug, shortName, emoji }) => ({ slug, shortName, emoji }))}
-            moods={MOODS}
-            today={today}
-          />
-        </section>
-
-        <div className="space-y-6">
-          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-            <h2 className="mb-4 text-2xl font-black">📊 My season</h2>
-            <SeasonTotals stats={stats} />
-            {stats.favoriteResort && (
-              <p className="mt-3 text-center font-bold text-slate-600">
-                ❤️ Favorite mountain: {stats.favoriteResort}
-              </p>
-            )}
-          </section>
-
-          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-            <h2 className="mb-4 text-2xl font-black">🏅 My badges</h2>
-            <BadgeGrid stats={stats} />
-          </section>
-        </div>
-      </div>
-
-      <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-        <h2 className="mb-4 text-2xl font-black">🗓️ My ski days</h2>
-        {days.length === 0 ? (
-          <p className="text-slate-600">No ski days yet this season. Go make some tracks! ⛷️</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {days.map((d) => {
-              const r = getResort(d.resort_slug);
-              return (
-                <li key={d.id} className="flex items-center gap-3 py-3">
-                  <span className="text-3xl">{r?.emoji}</span>
-                  <div className="flex-1">
-                    <p className="font-black">
-                      {r?.shortName} · {d.runs} run{d.runs === 1 ? "" : "s"} {moodEmoji(d.mood)}
-                    </p>
-                    <p className="text-sm text-slate-500">
-                      <DateLabel date={d.day} />
-                      {d.favorite_trail && ` · ⭐ ${d.favorite_trail}`}
-                    </p>
-                  </div>
-                  <form action={deleteSkiDay}>
-                    <input type="hidden" name="id" value={d.id} />
-                    <button className="rounded-lg px-2 py-1 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete this day">
-                      🗑️
-                    </button>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <KidLog
+        resorts={resorts.map(({ slug, shortName, emoji }) => ({ slug, shortName, emoji }))}
+        moods={MOODS}
+        today={today}
+        days={rows}
+        sidebar={
+          <>
+            <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+              <h2 className="mb-4 text-2xl font-black">📊 My season</h2>
+              <SeasonTotals stats={stats} />
+              {stats.favoriteResort && (
+                <p className="mt-3 text-center font-bold text-slate-600">
+                  ❤️ Favorite mountain: {stats.favoriteResort}
+                </p>
+              )}
+            </section>
+            <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+              <h2 className="mb-4 text-2xl font-black">🏅 My badges</h2>
+              <BadgeGrid stats={stats} />
+            </section>
+          </>
+        }
+      />
     </div>
   );
 }
