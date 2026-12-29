@@ -307,6 +307,17 @@ function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["
   );
 }
 
+/** What's wrong with the typed number of runs, or null if it's fine. The server checks the same range. */
+function checkRuns(text: string): string | null {
+  const value = text.trim();
+  if (value === "") return "How many runs did you do?";
+  if (!/^\d+$/.test(value)) return "Use just a number, like 8.";
+  const n = Number(value);
+  if (n < 1) return "It has to be at least 1 run.";
+  if (n > 300) return "Whoa, that's a lot! 300 is the most.";
+  return null;
+}
+
 /** Dropdown value that switches to typing a trail name. */
 const OTHER_TRAIL = "__other";
 
@@ -328,7 +339,9 @@ function DayForm({
   onDone: (message: string) => void;
 }) {
   const [resort, setResort] = useState(editing?.resort_slug ?? resorts[0]?.slug ?? "");
-  const [runs, setRuns] = useState(editing?.runs ?? 5);
+  const [runs, setRuns] = useState(editing ? String(editing.runs) : "");
+  const [runsError, setRunsError] = useState<string | null>(null);
+  const runsRef = useRef<HTMLInputElement>(null);
   const [mood, setMood] = useState(editing?.mood ?? "");
   const [trail, setTrail] = useState(editing?.favorite_trail ?? "");
   const trails = trailsByResort[resort] ?? [];
@@ -342,6 +355,12 @@ function DayForm({
   // blank the trail dropdown when saving fails.
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const problem = checkRuns(runs);
+    setRunsError(problem);
+    if (problem) {
+      runsRef.current?.focus();
+      return;
+    }
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const result = editing ? await actions.update(editing.id, formData) : await actions.log(formData);
@@ -361,7 +380,6 @@ function DayForm({
   return (
     <form onSubmit={submit} className="space-y-5">
       <input type="hidden" name="resort" value={resort} />
-      <input type="hidden" name="runs" value={runs} />
       <input type="hidden" name="mood" value={mood} />
       <input type="hidden" name="trail" value={trail} />
 
@@ -397,18 +415,36 @@ function DayForm({
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="mb-2 font-black">How many runs?</legend>
-        <div className="flex items-center justify-center gap-4">
-          <StepButton onClick={() => setRuns((n) => Math.max(1, n - 1))} label="One less run">
-            −
-          </StepButton>
-          <span className="w-24 text-center text-6xl font-black tabular-nums">{runs}</span>
-          <StepButton onClick={() => setRuns((n) => Math.min(300, n + 1))} label="One more run">
-            +
-          </StepButton>
-        </div>
-      </fieldset>
+      <div>
+        <label className="block">
+          <span className="mb-2 block font-black">How many runs?</span>
+          {/* A text box, not type="number": number boxes hide what was typed when it isn't a number. */}
+          <input
+            ref={runsRef}
+            name="runs"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={10}
+            value={runs}
+            onChange={(e) => {
+              setRuns(e.target.value);
+              // Check as they type, but don't nag about an empty box until they save.
+              setRunsError(e.target.value.trim() ? checkRuns(e.target.value) : null);
+            }}
+            aria-invalid={runsError !== null}
+            aria-describedby={runsError ? "runs-error" : undefined}
+            placeholder="Type a number"
+            className={`w-full rounded-2xl border-2 px-4 py-3 text-2xl font-black placeholder:text-lg placeholder:font-normal focus:outline-none ${
+              runsError ? "border-rose-500" : "border-slate-200 focus:border-sky-500"
+            }`}
+          />
+        </label>
+        {runsError && (
+          <p id="runs-error" role="alert" className="mt-2 font-bold text-rose-600">
+            {runsError}
+          </p>
+        )}
+      </div>
 
       <div className="space-y-2">
         <label className="block">
@@ -483,18 +519,5 @@ function DayForm({
         </button>
       </div>
     </form>
-  );
-}
-
-function StepButton({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="h-16 w-16 rounded-full bg-sky-100 text-4xl font-black text-sky-700 active:bg-sky-200"
-    >
-      {children}
-    </button>
   );
 }
