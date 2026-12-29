@@ -2,7 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { trailsByResort } from "@/data/trails";
-import { NOTE_MAX } from "@/lib/notes";
+import type { Ski } from "@/lib/gear";
+import { NOTE_MAX } from "@/lib/limits";
 import type { FormState } from "@/lib/skidays";
 
 export type SkiDayActions = {
@@ -27,6 +28,8 @@ export type DayRow = {
   mood: string | null;
   moodEmoji: string;
   notes: string | null;
+  ski_id: string | null;
+  ski_name: string | null;
 };
 
 type Props = {
@@ -34,6 +37,7 @@ type Props = {
   moods: readonly MoodOption[];
   today: string;
   days: DayRow[];
+  skis: Ski[];
   /** Server-rendered season totals, shown first. */
   stats: React.ReactNode;
   /** Server-rendered badges, shown under the log button. */
@@ -44,7 +48,7 @@ type Props = {
   emptyText?: string;
 };
 
-export function KidLog({ resorts, moods, today, days, stats, badges, actions, emptyText }: Props) {
+export function KidLog({ resorts, moods, today, days, skis, stats, badges, actions, emptyText }: Props) {
   const [logging, setLogging] = useState(false);
   const [editing, setEditing] = useState<DayRow | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export function KidLog({ resorts, moods, today, days, stats, badges, actions, em
               resorts={resorts}
               moods={moods}
               today={today}
+              skis={skis}
               editing={editing}
               actions={actions}
               onCancel={closeForm}
@@ -167,6 +172,7 @@ function DayItem({
           <p className="truncate text-sm text-slate-500">
             {day.dayLabel}
             {day.favorite_trail && ` · ⭐ ${day.favorite_trail}`}
+            {day.ski_name && ` · 🎿 ${day.ski_name}`}
           </p>
         </div>
         {!confirming && (
@@ -325,6 +331,7 @@ function DayForm({
   resorts,
   moods,
   today,
+  skis,
   editing,
   actions,
   onCancel,
@@ -333,6 +340,7 @@ function DayForm({
   resorts: ResortOption[];
   moods: readonly MoodOption[];
   today: string;
+  skis: Ski[];
   editing: DayRow | null;
   actions: SkiDayActions;
   onCancel: () => void;
@@ -344,6 +352,12 @@ function DayForm({
   const runsRef = useRef<HTMLInputElement>(null);
   const [mood, setMood] = useState(editing?.mood ?? "");
   const [trail, setTrail] = useState(editing?.favorite_trail ?? "");
+  const [skiId, setSkiId] = useState(editing ? (editing.ski_id ?? "") : (skis.find((s) => s.isDefault)?.id ?? ""));
+  // Skis removed since that day can still be kept on it.
+  const skiChoices: { id: string; name: string }[] =
+    editing?.ski_id && editing.ski_name && !skis.some((s) => s.id === editing.ski_id)
+      ? [...skis, { id: editing.ski_id, name: editing.ski_name }]
+      : skis;
   const trails = trailsByResort[resort] ?? [];
   // Names that aren't on our list (typed in, or saved before the list existed) use the text box.
   const [typing, setTyping] = useState(trail !== "" && !trails.includes(trail));
@@ -382,6 +396,7 @@ function DayForm({
       <input type="hidden" name="resort" value={resort} />
       <input type="hidden" name="mood" value={mood} />
       <input type="hidden" name="trail" value={trail} />
+      <input type="hidden" name="ski" value={skiId} />
 
       <label className="block">
         <span className="mb-2 block font-black">Which day?</span>
@@ -478,6 +493,34 @@ function DayForm({
           />
         )}
       </div>
+
+      {skiChoices.length > 0 ? (
+        <fieldset>
+          <legend className="mb-2 font-black">Which skis?</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[...skiChoices, { id: "", name: "Other or rented" }].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSkiId(s.id)}
+                aria-pressed={skiId === s.id}
+                className={`min-w-0 break-words rounded-2xl px-2 py-3 font-bold ring-2 ${
+                  skiId === s.id ? "bg-sky-600 text-white ring-sky-600" : "bg-white ring-slate-200"
+                }`}
+              >
+                {s.id ? "🎿 " : ""}
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p>
+          <a href="#my-skis" className="inline-block py-2 font-bold text-sky-700 underline underline-offset-4">
+            🎿 Add your skis to pick them here
+          </a>
+        </p>
+      )}
 
       <fieldset>
         <legend className="mb-2 font-black">How did it feel?</legend>

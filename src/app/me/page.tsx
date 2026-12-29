@@ -2,12 +2,24 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { KidLog, type DayRow } from "@/components/kids/KidLog";
+import { SkiGear } from "@/components/kids/SkiGear";
 import { BadgeCard, SeasonCard } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
 import { getKid, getParent, todayEastern } from "@/lib/family";
+import { listSkis } from "@/lib/gear";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
-import { deleteSkiDay, kidLogout, logSkiDay, updateSkiDay, updateSkiDayNote } from "../kids/actions";
+import {
+  addKidSki,
+  deleteSkiDay,
+  kidLogout,
+  logSkiDay,
+  removeKidSki,
+  renameKidSki,
+  setKidDefaultSki,
+  updateSkiDay,
+  updateSkiDayNote,
+} from "../kids/actions";
 
 export const metadata: Metadata = { title: "My ski days" };
 
@@ -29,7 +41,10 @@ async function KidDashboard() {
 
   const today = todayEastern();
   const season = seasonFor(today);
-  const days = await listDays(kid.id, season.start, season.end);
+  const [days, skis] = await Promise.all([
+    listDays(kid.id, season.start, season.end),
+    listSkis(kid.id),
+  ]);
   const stats = computeStats(days, season.label);
 
   const rows: DayRow[] = days.map((d) => {
@@ -63,9 +78,15 @@ async function KidDashboard() {
         moods={MOODS}
         today={today}
         days={rows}
+        skis={skis}
         actions={{ log: logSkiDay, update: updateSkiDay, updateNote: updateSkiDayNote, remove: deleteSkiDay }}
         stats={<SeasonCard stats={stats} />}
         badges={<BadgeCard stats={stats} />}
+      />
+
+      <SkiGear
+        skis={skis}
+        actions={{ add: addKidSki, rename: renameKidSki, setDefault: setKidDefaultSki, remove: removeKidSki }}
       />
     </div>
   );

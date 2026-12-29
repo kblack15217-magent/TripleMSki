@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { AVATARS, getParentSkier } from "@/lib/family";
+import { addSki, removeSki, renameSki, setDefaultSki } from "@/lib/gear";
 import { deleteDay, logDay, updateDay, updateNote, type FormState } from "@/lib/skidays";
 
 // Ski-day actions for the signed-in parent's own profile.
@@ -60,4 +61,32 @@ export async function updateParentProfile(formData: FormData) {
   }
   refresh();
   redirect("/parent/ski");
+}
+
+export async function addParentSki(name: string): Promise<FormState> {
+  const skier = await requireParentSkier();
+  const result = await addSki(skier.id, name);
+  refresh();
+  return result;
+}
+
+export async function renameParentSki(id: string, name: string): Promise<FormState> {
+  const skier = await requireParentSkier();
+  const result = await renameSki(skier.id, id, name);
+  refresh();
+  return result;
+}
+
+export async function setParentDefaultSki(id: string): Promise<FormState> {
+  const skier = await requireParentSkier();
+  const result = await setDefaultSki(skier.id, id);
+  refresh();
+  return result;
+}
+
+export async function removeParentSki(id: string): Promise<FormState> {
+  const skier = await requireParentSkier();
+  const result = await removeSki(skier.id, id);
+  refresh();
+  return result;
 }

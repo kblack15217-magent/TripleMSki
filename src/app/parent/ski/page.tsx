@@ -3,12 +3,24 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { KidLog, type DayRow } from "@/components/kids/KidLog";
+import { SkiGear } from "@/components/kids/SkiGear";
 import { BadgeCard, SeasonCard } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
 import { AVATARS, getParentSkier, listKids, todayEastern, type Kid } from "@/lib/family";
+import { listSkis } from "@/lib/gear";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
-import { deleteParentDay, logParentDay, updateParentDay, updateParentDayNote, updateParentProfile } from "../ski-actions";
+import {
+  addParentSki,
+  deleteParentDay,
+  logParentDay,
+  removeParentSki,
+  renameParentSki,
+  setParentDefaultSki,
+  updateParentDay,
+  updateParentDayNote,
+  updateParentProfile,
+} from "../ski-actions";
 
 export const metadata: Metadata = { title: "My stats" };
 
@@ -40,7 +52,10 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
 
   const today = todayEastern();
   const season = seasonFor(today);
-  const days = await listDays(skier.id, season.start, season.end);
+  const [days, skis] = await Promise.all([
+    listDays(skier.id, season.start, season.end),
+    listSkis(skier.id),
+  ]);
   const stats = computeStats(days, season.label);
   const rows: DayRow[] = days.map((d) => {
     const r = getResort(d.resort_slug);
@@ -101,10 +116,16 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
         moods={MOODS}
         today={today}
         days={rows}
+        skis={skis}
         actions={{ log: logParentDay, update: updateParentDay, updateNote: updateParentDayNote, remove: deleteParentDay }}
         emptyText="No ski days yet this season. Time to keep up with the kids! ⛷️"
         stats={<SeasonCard stats={stats} />}
         badges={<BadgeCard stats={stats} />}
+      />
+
+      <SkiGear
+        skis={skis}
+        actions={{ add: addParentSki, rename: renameParentSki, setDefault: setParentDefaultSki, remove: removeParentSki }}
       />
     </div>
   );
@@ -184,6 +205,7 @@ async function KidStats({ kid }: { kid: Kid }) {
                     <p className="text-sm text-slate-600">
                       {dayName(d.day)} {shortDate(d.day)}
                       {d.favorite_trail && ` · ⭐ ${d.favorite_trail}`}
+                      {d.ski_name && ` · 🎿 ${d.ski_name}`}
                     </p>
                   </div>
                 </li>

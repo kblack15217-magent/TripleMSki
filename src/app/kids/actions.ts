@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { FAMILY_DEVICE_COOKIE, findFamilyByKidCode, getKid, loginKid, logoutKid } from "@/lib/family";
+import { addSki, removeSki, renameSki, setDefaultSki } from "@/lib/gear";
 import { deleteDay, logDay, updateDay, updateNote, type FormState } from "@/lib/skidays";
 
 
@@ -70,6 +71,38 @@ export async function deleteSkiDay(id: string): Promise<FormState> {
   const kid = await getKid();
   if (!kid) redirect("/kids");
   const result = await deleteDay(kid.id, id);
+  revalidatePath("/me");
+  return result;
+}
+
+export async function addKidSki(name: string): Promise<FormState> {
+  const kid = await getKid();
+  if (!kid) redirect("/kids");
+  const result = await addSki(kid.id, name);
+  revalidatePath("/me");
+  return result;
+}
+
+export async function renameKidSki(id: string, name: string): Promise<FormState> {
+  const kid = await getKid();
+  if (!kid) redirect("/kids");
+  const result = await renameSki(kid.id, id, name);
+  revalidatePath("/me");
+  return result;
+}
+
+export async function setKidDefaultSki(id: string): Promise<FormState> {
+  const kid = await getKid();
+  if (!kid) redirect("/kids");
+  const result = await setDefaultSki(kid.id, id);
+  revalidatePath("/me");
+  return result;
+}
+
+export async function removeKidSki(id: string): Promise<FormState> {
+  const kid = await getKid();
+  if (!kid) redirect("/kids");
+  const result = await removeSki(kid.id, id);
   revalidatePath("/me");
   return result;
 }
