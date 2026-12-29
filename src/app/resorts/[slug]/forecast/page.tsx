@@ -114,6 +114,11 @@ export default async function ForecastPage({ params }: PageProps<"/resorts/[slug
                       {MEDALS[d.rank - 1]}{" "}
                     </span>
                   )}
+                  {d.worstRank && (
+                    <span role="img" aria-label="One of the 3 worst days">
+                      👎{" "}
+                    </span>
+                  )}
                   Ski score {d.score}
                   <span className="ml-2 text-sm font-bold text-slate-600">{d.verdict}</span>
                 </p>
@@ -125,11 +130,15 @@ export default async function ForecastPage({ params }: PageProps<"/resorts/[slug
       </ol>
 
       <section className="rounded-3xl bg-white p-5 text-slate-700 shadow-md ring-1 ring-slate-200">
-        <h2 className="mb-2 text-lg font-black">🧮 How do we pick the best days?</h2>
+        <h2 className="mb-2 text-lg font-black">🧮 How do we pick the best and worst days?</h2>
         <p>
           Every day starts with 45 points. Fresh snow, sun, and nice cold air add points. Rain, melting, strong wind,
           and super cold air take points away. Days far away lose a few points because we&apos;re less sure. The 3
           highest scores win!
+        </p>
+        <p className="mt-2">
+          The 3 worst days 👎 have the worst weather. We don&apos;t count being far away, because that isn&apos;t the
+          day&apos;s fault!
         </p>
         <p className="mt-2">
           We only look at the weather. We don&apos;t know if the mountain is open or busy, so check with the resort

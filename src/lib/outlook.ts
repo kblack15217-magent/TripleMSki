@@ -1,6 +1,6 @@
 import type { DailyWeather, ResortWeather } from "./weather";
 
-// One mountain's 2-week outlook: a score for every day, and the best 3 days to ski.
+// One mountain's 2-week outlook: a score for every day, and the best 3 and worst 3 days to ski.
 // Everything here is an estimate from weather models, and gets less sure further out.
 
 /** One thing that made a day's score go up or down. */
@@ -16,16 +16,23 @@ export type ScoredDay = DailyWeather & {
   factors: Factor[];
   /** 1, 2 or 3 for the best days, otherwise null. */
   rank: number | null;
+  /** 1, 2 or 3 for the worst days (1 is the very worst), otherwise null. */
+  worstRank: number | null;
 };
 
 export type WeekOutlook = { highF: number; snowIn: number; icon: string; summary: string };
 
-export type ResortOutlook = { days: ScoredDay[]; weeks: WeekOutlook[]; best: ScoredDay[] };
+export type ResortOutlook = { days: ScoredDay[]; weeks: WeekOutlook[]; best: ScoredDay[]; worst: ScoredDay[] };
 
 const BEST_DAYS = 3;
+const WORST_DAYS = 3;
+export const FAR_AWAY = "Far away, less sure";
 const START_SCORE = 45;
 /** Less than this much rain is only a few drops. */
 const WET_IN = 0.05;
+
+/** Points for a day being far off: we prefer days we're surer about when it's close. */
+const distancePoints = (daysAhead: number) => -0.6 * daysAhead;
 
 /** What helps and hurts a day. `before` is the days leading up to it, oldest first. */
 function factorsFor(day: DailyWeather, before: DailyWeather[], daysAhead: number): Factor[] {
@@ -46,8 +53,7 @@ function factorsFor(day: DailyWeather, before: DailyWeather[], daysAhead: number
     // Strong wind slows or closes lifts.
     { icon: "💨", text: "Windy", points: day.windMaxMph > 20 ? -(day.windMaxMph - 20) * 1.2 : 0 },
     { icon: "☀️", text: "Some sun", points: day.weatherCode <= 2 ? 6 : 0 },
-    // Prefer days we're surer about when it's close.
-    { icon: "🔮", text: "Far away, less sure", points: -0.6 * daysAhead },
+    { icon: "🔮", text: FAR_AWAY, points: distancePoints(daysAhead) },
   ];
   return factors.filter((f) => f.points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 }
@@ -72,7 +78,7 @@ function summarizeWeek(days: DailyWeather[]): WeekOutlook {
   return { highF, snowIn, icon, summary: extras ? `${temp}, with ${extras}` : `${temp} and mostly dry` };
 }
 
-/** Score the next 14 days at one mountain. There are always 3 best days, even in a bad stretch. */
+/** Score the next 14 days at one mountain. There are always 3 best and 3 worst days, whatever the weather. */
 export function buildOutlook(weather: ResortWeather): ResortOutlook {
   const timeline = [...weather.past, weather.todayDaily, ...weather.forecast];
   const start = weather.past.length + 1;
@@ -83,6 +89,14 @@ export function buildOutlook(weather: ResortWeather): ResortOutlook {
     return { day, daysAhead: i + 1, factors, exact: START_SCORE + factors.reduce((n, f) => n + f.points, 0) };
   });
   const ranking = [...scored].sort((a, b) => b.exact - a.exact).slice(0, BEST_DAYS);
+  // Worst days go by weather alone. Being far away isn't bad weather, and counting it would
+  // nearly always pick the last few days. Ties go to the sooner day.
+  const weatherOnly = (s: (typeof scored)[number]) =>
+    Math.round((s.exact - distancePoints(s.daysAhead)) * 10) / 10;
+  const worstRanking = scored
+    .filter((s) => !ranking.includes(s))
+    .sort((a, b) => weatherOnly(a) - weatherOnly(b))
+    .slice(0, WORST_DAYS);
 
   const days: ScoredDay[] = scored.map((s) => {
     const score = Math.round(Math.max(0, Math.min(100, s.exact)));
@@ -93,9 +107,11 @@ export function buildOutlook(weather: ResortWeather): ResortOutlook {
       verdict: verdictFor(score),
       factors: s.factors,
       rank: ranking.includes(s) ? ranking.indexOf(s) + 1 : null,
+      worstRank: worstRanking.includes(s) ? worstRanking.indexOf(s) + 1 : null,
     };
   });
   const best = days.filter((d) => d.rank !== null).sort((a, b) => a.rank! - b.rank!);
+  const worst = days.filter((d) => d.worstRank !== null).sort((a, b) => a.worstRank! - b.worstRank!);
   const weeks = [days.slice(0, 7), days.slice(7)].filter((w) => w.length > 0).map(summarizeWeek);
-  return { days, weeks, best };
+  return { days, weeks, best, worst };
 }

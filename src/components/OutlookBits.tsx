@@ -1,8 +1,39 @@
 import Link from "next/link";
 import { dayName, describeWeather, forecastConfidence, shortDate } from "@/lib/conditions";
-import type { ResortOutlook, ScoredDay, WeekOutlook } from "@/lib/outlook";
+import { FAR_AWAY, type ResortOutlook, type ScoredDay, type WeekOutlook } from "@/lib/outlook";
 
 export const MEDALS = ["🥇", "🥈", "🥉"];
+
+/** The biggest weather problem that day, to show why it's a worst day. */
+function worstReason(day: ScoredDay): { icon: string; text: string } {
+  // Factors come biggest first. Tiny effects, and being far away, aren't real reasons.
+  const problem = day.factors.find((f) => f.points <= -2 && f.text !== FAR_AWAY);
+  return problem ?? { icon: "😐", text: "Nothing special" };
+}
+
+/** One small day square in a mountain's tile. */
+function DayTile({ day, icon, label, className }: { day: ScoredDay; icon: string; label: string; className: string }) {
+  const w = describeWeather(day.weatherCode);
+  const confidence = forecastConfidence(day.daysAhead);
+  return (
+    <li className={`flex flex-col rounded-2xl px-1 py-2 ring-2 ${className}`}>
+      <p className="text-2xl" role="img" aria-label={label} title={label}>
+        {icon}
+      </p>
+      <p className="font-black">{dayName(day.date)}</p>
+      <p className="text-xs font-semibold text-slate-600">{shortDate(day.date)}</p>
+      <p className="font-bold">
+        <span role="img" aria-label={w.label}>
+          {w.icon}
+        </span>{" "}
+        {day.highF}°
+      </p>
+      <p className={`mx-auto mt-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${confidence.className}`}>
+        {confidence.label}
+      </p>
+    </li>
+  );
+}
 
 /** Short 2-week summary for a mountain's tile on the home page. */
 export function OutlookBrief({ outlook, slug, name }: { outlook: ResortOutlook; slug: string; name: string }) {
@@ -20,26 +51,17 @@ export function OutlookBrief({ outlook, slug, name }: { outlook: ResortOutlook; 
 
       <p className="mb-2 mt-3 font-black">🏆 Best days to ski</p>
       <ol className="grid grid-cols-3 gap-2 text-center">
-        {outlook.best.map((d, i) => {
-          const w = describeWeather(d.weatherCode);
-          const confidence = forecastConfidence(d.daysAhead);
+        {outlook.best.map((d, i) => (
+          <DayTile key={d.date} day={d} icon={MEDALS[i]} label={`Number ${i + 1}`} className="bg-sky-50 ring-sky-200" />
+        ))}
+      </ol>
+
+      <p className="mb-2 mt-3 font-black">👎 Worst days to ski</p>
+      <ol className="grid grid-cols-3 gap-2 text-center">
+        {outlook.worst.map((d) => {
+          const reason = worstReason(d);
           return (
-            <li key={d.date} className="flex flex-col rounded-2xl bg-sky-50 px-1 py-2 ring-2 ring-sky-200">
-              <p className="text-2xl" role="img" aria-label={`Number ${i + 1}`}>
-                {MEDALS[i]}
-              </p>
-              <p className="font-black">{dayName(d.date)}</p>
-              <p className="text-xs font-semibold text-slate-600">{shortDate(d.date)}</p>
-              <p className="font-bold">
-                <span role="img" aria-label={w.label}>
-                  {w.icon}
-                </span>{" "}
-                {d.highF}°
-              </p>
-              <p className={`mx-auto mt-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${confidence.className}`}>
-                {confidence.label}
-              </p>
-            </li>
+            <DayTile key={d.date} day={d} icon={reason.icon} label={reason.text} className="bg-rose-50 ring-rose-200" />
           );
         })}
       </ol>
