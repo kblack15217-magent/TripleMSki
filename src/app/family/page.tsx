@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { getResort, resorts } from "@/data/resorts";
 import { getFamilyStats, getViewer, type FamilyMember } from "@/lib/leaderboard";
 
 export const metadata: Metadata = { title: "Family leaderboard" };
@@ -13,6 +14,13 @@ const SORTS = [
   { key: "best", icon: "💪", label: "Best day", one: "run", many: "runs", value: (m: FamilyMember) => m.stats.biggestDay },
   { key: "badges", icon: "🏅", label: "Badges", one: "badge", many: "badges", value: (m: FamilyMember) => earned(m).length },
 ];
+
+/** Badges are earned across the whole season, so they can't be ranked at a single mountain. */
+const MOUNTAIN_SORTS = SORTS.filter((s) => s.key !== "badges");
+
+function boardUrl(mountain: string | null, by: string) {
+  return `/family?${new URLSearchParams({ ...(mountain && { mountain }), by })}`;
+}
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -28,9 +36,12 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
   const viewer = await getViewer();
   if (viewer === null || viewer === "no-family") return <SignInFirst needsFamily={viewer === "no-family"} />;
 
-  const { by } = await searchParams;
-  const sort = SORTS.find((s) => s.key === by) ?? SORTS[0];
-  const { members, total } = await getFamilyStats(viewer.familyId);
+  const params = await searchParams;
+  const resort = typeof params.mountain === "string" ? (getResort(params.mountain) ?? null) : null;
+  const slug = resort?.slug ?? null;
+  const sorts = resort ? MOUNTAIN_SORTS : SORTS;
+  const sort = sorts.find((s) => s.key === params.by) ?? sorts[0];
+  const { members, total } = await getFamilyStats(viewer.familyId, slug);
   const ranked = [...members].sort((a, b) => sort.value(b) - sort.value(a));
   const top = ranked.length > 0 ? sort.value(ranked[0]) : 0;
 
@@ -44,25 +55,72 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
         </div>
       </header>
 
+      <nav aria-label="Pick a mountain" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[{ slug: null, emoji: "🏆", shortName: "All mountains" }, ...resorts].map((r) => (
+          <Link
+            key={r.shortName}
+            href={boardUrl(r.slug, sort.key)}
+            replace
+            scroll={false}
+            aria-current={r.slug === slug ? "true" : undefined}
+            className={`rounded-2xl px-2 py-3 text-center font-bold shadow-sm ring-2 ${
+              r.slug === slug ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white ring-slate-200 hover:bg-sky-50"
+            }`}
+          >
+            <span className="block text-3xl">{r.emoji}</span>
+            {r.shortName}
+          </Link>
+        ))}
+      </nav>
+
       <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-        <h2 className="mb-4 text-2xl font-black">🤝 All together</h2>
+        <h2 className="mb-4 text-2xl font-black">
+          🤝 All together{resort && ` at ${resort.shortName}`}
+        </h2>
         <div className="grid grid-cols-3 gap-3 text-center">
           <Total icon="⛷️" value={total.totalRuns} label="Runs" />
           <Total icon="📅" value={total.skiDays} label="Days out" />
-          <Total icon="🏅" value={members.reduce((n, m) => n + earned(m).length, 0)} label="Badges" />
+          {resort ? (
+            <Total icon="💪" value={Math.max(0, ...members.map((m) => m.stats.biggestDay))} label="Best day" />
+          ) : (
+            <Total icon="🏅" value={members.reduce((n, m) => n + earned(m).length, 0)} label="Badges" />
+          )}
         </div>
-        {total.favoriteResort && (
-          <p className="mt-3 text-center font-bold text-slate-600">❤️ Favorite mountain: {total.favoriteResort}</p>
+        {!resort && (
+          <ul className="mt-4 space-y-2">
+            {resorts.map((r) => {
+              const at = total.byResort.find((b) => b.slug === r.slug);
+              const runs = at?.runs ?? 0;
+              const days = at?.days ?? 0;
+              return (
+                <li key={r.slug} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3 py-2 font-bold">
+                  <span className="text-2xl">{r.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    {r.shortName}
+                    {r.shortName === total.favoriteResort && (
+                      <span role="img" aria-label="Favorite mountain" title="Favorite mountain">
+                        {" "}
+                        ❤️
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-sm text-slate-600">
+                    {runs} {runs === 1 ? "run" : "runs"} · {days} {days === 1 ? "day" : "days"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
       <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-        <h2 className="mb-4 text-2xl font-black">🏁 Leaderboard</h2>
-        <nav aria-label="Rank by" className="mb-4 grid grid-cols-4 gap-2">
-          {SORTS.map((s) => (
+        <h2 className="mb-4 text-2xl font-black">🏁 {resort ? `${resort.shortName} leaderboard` : "Leaderboard"}</h2>
+        <nav aria-label="Rank by" className={`mb-4 grid gap-2 ${resort ? "grid-cols-3" : "grid-cols-4"}`}>
+          {sorts.map((s) => (
             <Link
               key={s.key}
-              href={`/family?by=${s.key}`}
+              href={boardUrl(slug, s.key)}
               replace
               scroll={false}
               aria-current={s.key === sort.key ? "true" : undefined}
@@ -78,7 +136,7 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
 
         {members.length === 0 && <p className="text-slate-600">No skiers yet! A grown-up can add kids.</p>}
         {members.length > 0 && top === 0 && (
-          <p className="mb-3 font-bold text-slate-600">Nobody is on the board yet. Who will be first? ⛷️</p>
+          <p className="mb-3 font-bold text-slate-600">{resort ? `Nobody has skied ${resort.shortName} yet` : "Nobody is on the board yet"}. Who will be first? ⛷️</p>
         )}
         <ol className="space-y-3">
           {ranked.map((m) => {
@@ -114,7 +172,19 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
                     style={{ width: top > 0 ? `${(value / top) * 100}%` : 0 }}
                   />
                 </div>
-                {earned(m).length > 0 && (
+                {!resort && m.stats.byResort.length > 0 && (
+                  <p className="mt-2 flex flex-wrap gap-x-4 text-sm font-bold text-slate-600">
+                    {m.stats.byResort.map((b) => (
+                      <span key={b.slug}>
+                        <span role="img" aria-label={b.name}>
+                          {getResort(b.slug)?.emoji}
+                        </span>{" "}
+                        {b.runs} {b.runs === 1 ? "run" : "runs"}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {!resort && earned(m).length > 0 && (
                   <ul className="mt-2 flex flex-wrap gap-1 text-2xl">
                     {earned(m).map((b) => (
                       <li key={b.id} title={b.name}>
