@@ -28,5 +28,6 @@ Run `npm run lint` and `npm run build` before declaring work done; CI runs the s
 
 ## Product rules
 - The audience is kids: use big touch targets, simple words, icons and color for meaning, and minimal text.
-- No accounts and no collection of personal data (COPPA). Store favorites in the browser (localStorage).
+- Kids' privacy (COPPA): kids never have their own accounts, emails, or real names. Parents sign in with Google (Better Auth, `src/lib/auth.ts`), and only emails in `ALLOWED_PARENT_EMAILS` can. Parents create kid profiles (nickname, avatar, 4-digit PIN). Kids log in with family code, avatar, and PIN (`src/lib/family.ts`). This is a private family tool; opening it to the public would need a privacy policy and a parental-consent flow first.
+- Database: Neon Postgres. Schema changes go in a new numbered file in `db/migrations/`; `npm run vercel-build` applies them before every deploy. Never edit a migration that has already been applied.
 - Forecasts beyond ~7 days are uncertain. Show that in a simple, honest way (e.g. "maybe" / confidence), never as certainty.

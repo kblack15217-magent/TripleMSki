@@ -1,0 +1,39 @@
+import type { SeasonStats } from "@/lib/stats";
+
+export function SeasonTotals({ stats }: { stats: SeasonStats }) {
+  return (
+    <div className="grid grid-cols-3 gap-3 text-center">
+      <Total icon="⛷️" value={stats.totalRuns} label="Runs" />
+      <Total icon="📅" value={stats.skiDays} label="Ski days" />
+      <Total icon="💪" value={stats.biggestDay} label="Best day" />
+    </div>
+  );
+}
+
+function Total({ icon, value, label }: { icon: string; value: number; label: string }) {
+  return (
+    <div className="rounded-2xl bg-sky-50 p-3">
+      <p className="text-2xl">{icon}</p>
+      <p className="text-3xl font-black tabular-nums">{value}</p>
+      <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
+    </div>
+  );
+}
+
+export function BadgeGrid({ stats }: { stats: SeasonStats }) {
+  return (
+    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+      {stats.badges.map((b) => (
+        <li
+          key={b.id}
+          title={b.description}
+          className={`rounded-2xl p-3 text-center ${b.earned ? "bg-amber-50 ring-2 ring-amber-300" : "bg-slate-50 opacity-50 grayscale"}`}
+        >
+          <p className="text-4xl">{b.earned ? b.emoji : "🔒"}</p>
+          <p className="mt-1 text-xs font-black">{b.name}</p>
+          <p className="text-[10px] leading-tight text-slate-500">{b.description}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}

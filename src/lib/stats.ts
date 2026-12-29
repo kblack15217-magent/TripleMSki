@@ -1,0 +1,101 @@
+import "server-only";
+import { resorts } from "@/data/resorts";
+import { query } from "./db";
+
+export const MOODS = [
+  { value: "awesome", emoji: "🤩", label: "Awesome" },
+  { value: "happy", emoji: "😀", label: "Happy" },
+  { value: "ok", emoji: "🙂", label: "Okay" },
+  { value: "tired", emoji: "😴", label: "Tired" },
+  { value: "cold", emoji: "🥶", label: "Cold" },
+] as const;
+
+export function moodEmoji(mood: string | null): string {
+  return MOODS.find((m) => m.value === mood)?.emoji ?? "";
+}
+
+export type SkiDay = {
+  id: string;
+  day: string; // YYYY-MM-DD
+  resort_slug: string;
+  runs: number;
+  favorite_trail: string | null;
+  mood: string | null;
+};
+
+/** Ski seasons run Aug 1 – Jul 31, so Dec 2026 and Mar 2027 are both "2026–27". */
+export function seasonFor(date: string): { label: string; start: string; end: string } {
+  const [y, m] = date.split("-").map(Number);
+  const startYear = m >= 8 ? y : y - 1;
+  return {
+    label: `${startYear}–${String((startYear + 1) % 100).padStart(2, "0")}`,
+    start: `${startYear}-08-01`,
+    end: `${startYear + 1}-07-31`,
+  };
+}
+
+export async function listDays(kidId: string, from: string, to: string): Promise<SkiDay[]> {
+  return query<SkiDay>(
+    `SELECT id, to_char(day, 'YYYY-MM-DD') AS day, resort_slug, runs, favorite_trail, mood
+       FROM ski_days
+      WHERE kid_id = $1 AND day BETWEEN $2 AND $3
+      ORDER BY day DESC, created_at DESC`,
+    [kidId, from, to],
+  );
+}
+
+export type Badge = { id: string; emoji: string; name: string; description: string; earned: boolean };
+
+export type SeasonStats = {
+  season: string;
+  totalRuns: number;
+  skiDays: number;
+  biggestDay: number;
+  favoriteResort: string | null;
+  byResort: { slug: string; name: string; runs: number; days: number }[];
+  badges: Badge[];
+};
+
+export function computeStats(days: SkiDay[], season: string): SeasonStats {
+  const totalRuns = days.reduce((a, d) => a + d.runs, 0);
+  const skiDays = new Set(days.map((d) => d.day)).size;
+  const runsPerDate = new Map<string, number>();
+  for (const d of days) runsPerDate.set(d.day, (runsPerDate.get(d.day) ?? 0) + d.runs);
+  const biggestDay = Math.max(0, ...runsPerDate.values());
+
+  const byResort = resorts
+    .map((r) => {
+      const rd = days.filter((d) => d.resort_slug === r.slug);
+      return {
+        slug: r.slug,
+        name: r.shortName,
+        runs: rd.reduce((a, d) => a + d.runs, 0),
+        days: new Set(rd.map((d) => d.day)).size,
+      };
+    })
+    .filter((r) => r.days > 0);
+
+  const favoriteResort = byResort.length
+    ? [...byResort].sort((a, b) => b.days - a.days || b.runs - a.runs)[0].name
+    : null;
+
+  const visitedAll = resorts.every((r) => days.some((d) => d.resort_slug === r.slug));
+
+  const badges: Badge[] = [
+    badge("first", "🎿", "First Tracks", "Log your first ski day", skiDays >= 1),
+    badge("runs10", "🔟", "10 Runs", "Ski 10 runs this season", totalRuns >= 10),
+    badge("big-day", "💪", "Big Day", "Ski 20 runs in one day", biggestDay >= 20),
+    badge("days5", "📅", "5 Ski Days", "Ski on 5 different days", skiDays >= 5),
+    badge("runs50", "🏅", "50 Runs", "Ski 50 runs this season", totalRuns >= 50),
+    badge("triple", "👑", "Triple Crown", "Ski all three mountains", visitedAll),
+    badge("days10", "🗓️", "10 Ski Days", "Ski on 10 different days", skiDays >= 10),
+    badge("runs100", "🏆", "100 Runs", "Ski 100 runs this season", totalRuns >= 100),
+    badge("runs250", "🚀", "250 Runs", "Ski 250 runs this season", totalRuns >= 250),
+  ];
+
+  return { season, totalRuns, skiDays, biggestDay, favoriteResort, byResort, badges };
+}
+
+function badge(id: string, emoji: string, name: string, description: string, earned: boolean): Badge {
+  return { id, emoji, name, description, earned };
+}
