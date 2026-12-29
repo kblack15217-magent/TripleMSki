@@ -1,5 +1,27 @@
 import type { SeasonStats } from "@/lib/stats";
 
+/** Season totals card, the same for kids and grown-ups. */
+export function SeasonCard({ stats, title = "My season" }: { stats: SeasonStats; title?: string }) {
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+      <h2 className="mb-4 text-2xl font-black">📊 {title}</h2>
+      <SeasonTotals stats={stats} />
+      {stats.favoriteResort && (
+        <p className="mt-3 text-center font-bold text-slate-600">❤️ Favorite mountain: {stats.favoriteResort}</p>
+      )}
+    </section>
+  );
+}
+
+export function BadgeCard({ stats, title = "My badges" }: { stats: SeasonStats; title?: string }) {
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
+      <h2 className="mb-4 text-2xl font-black">🏅 {title}</h2>
+      <BadgeGrid stats={stats} />
+    </section>
+  );
+}
+
 export function SeasonTotals({ stats }: { stats: SeasonStats }) {
   return (
     <div className="grid grid-cols-3 gap-3 text-center">

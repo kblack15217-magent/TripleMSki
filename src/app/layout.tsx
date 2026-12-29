@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               ⛷️ TripleMSki
             </Link>
             <nav className="flex items-center gap-2 text-sm font-bold sm:text-base">
-              <Link href="/kids" className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">
+              <Link href="/me" className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">
                 📊 My Stats
               </Link>
               <Link href="/family" className="rounded-xl bg-white/20 px-3 py-2 hover:bg-white/30">

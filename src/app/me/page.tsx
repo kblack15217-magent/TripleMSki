@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { KidLog, type DayRow } from "@/components/kids/KidLog";
-import { BadgeGrid, SeasonTotals } from "@/components/kids/SeasonStatsView";
+import { BadgeCard, SeasonCard } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
-import { getKid, todayEastern } from "@/lib/family";
+import { getKid, getParent, todayEastern } from "@/lib/family";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
 import { deleteSkiDay, kidLogout, logSkiDay, updateSkiDay, updateSkiDayNote } from "../kids/actions";
 
@@ -21,7 +21,11 @@ export default function MePage() {
 
 async function KidDashboard() {
   const kid = await getKid();
-  if (!kid) redirect("/kids");
+  if (!kid) {
+    // "My Stats" is for whoever is logged in: grown-ups go to their own stats, everyone else logs in.
+    const parent = await getParent();
+    redirect(parent ? (parent.family ? "/parent/ski" : "/parent") : "/kids");
+  }
 
   const today = todayEastern();
   const season = seasonFor(today);
@@ -60,23 +64,8 @@ async function KidDashboard() {
         today={today}
         days={rows}
         actions={{ log: logSkiDay, update: updateSkiDay, updateNote: updateSkiDayNote, remove: deleteSkiDay }}
-        stats={
-          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-            <h2 className="mb-4 text-2xl font-black">📊 My season</h2>
-            <SeasonTotals stats={stats} />
-            {stats.favoriteResort && (
-              <p className="mt-3 text-center font-bold text-slate-600">
-                ❤️ Favorite mountain: {stats.favoriteResort}
-              </p>
-            )}
-          </section>
-        }
-        badges={
-          <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-            <h2 className="mb-4 text-2xl font-black">🏅 My badges</h2>
-            <BadgeGrid stats={stats} />
-          </section>
-        }
+        stats={<SeasonCard stats={stats} />}
+        badges={<BadgeCard stats={stats} />}
       />
     </div>
   );
