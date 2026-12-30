@@ -203,7 +203,7 @@ async function KidStats({ kid }: { kid: Kid }) {
                 <ul>
                   {group.logs.map((d) => {
                     const r = getResort(d.resort_slug);
-                    const extras = [d.favorite_trail && `⭐ ${d.favorite_trail}`, d.ski_name && `🎿 ${d.ski_name}`].filter(Boolean);
+                    const extras = [d.first_chair && "🚡 First chair", d.favorite_trail && `⭐ ${d.favorite_trail}`, d.ski_name && `🎿 ${d.ski_name}`].filter(Boolean);
                     return (
                       <li key={d.id} className="flex items-center gap-3 py-2">
                         <span className="text-3xl">{r?.emoji ?? "⛷️"}</span>

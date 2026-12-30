@@ -23,6 +23,8 @@ export type SkiDay = {
   runs: number;
   favorite_trail: string | null;
   mood: string | null;
+  /** Rode the first chairlift of the day. */
+  first_chair: boolean;
   notes: string | null;
   ski_id: string | null;
   ski_name: string | null;
@@ -42,7 +44,7 @@ export function seasonFor(date: string): { label: string; start: string; end: st
 /** Every log in the range: newest day first, and in the order they were added within a day. */
 export async function listDays(kidId: string, from: string, to: string): Promise<SkiDay[]> {
   return query<SkiDay>(
-    `SELECT d.id, to_char(d.day, 'YYYY-MM-DD') AS day, d.resort_slug, d.label, d.runs, d.favorite_trail, d.mood, d.notes,
+    `SELECT d.id, to_char(d.day, 'YYYY-MM-DD') AS day, d.resort_slug, d.label, d.runs, d.favorite_trail, d.mood, d.first_chair, d.notes,
             d.ski_id, g.name AS ski_name
        FROM ski_days d LEFT JOIN gear g ON g.id = d.ski_id
       WHERE d.kid_id = $1 AND d.day BETWEEN $2 AND $3
@@ -90,6 +92,7 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
 
   const badges: Badge[] = [
     badge("first", "🎿", "First Tracks", "Log your first ski day", skiDays >= 1),
+    badge("first-chair", "🚡", "First Chair", "Ride the first chair of the day", days.some((d) => d.first_chair)),
     badge("runs10", "🔟", "10 Runs", "Ski 10 runs this season", totalRuns >= 10),
     badge("big-day", "💪", "Big Day", "Ski 20 runs in one day", biggestDay >= 20),
     badge("days5", "📅", "5 Ski Days", "Ski on 5 different days", skiDays >= 5),

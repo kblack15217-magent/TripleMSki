@@ -29,6 +29,7 @@ export type DayRow = {
   favorite_trail: string | null;
   mood: string | null;
   moodEmoji: string;
+  first_chair: boolean;
   notes: string | null;
   ski_id: string | null;
   ski_name: string | null;
@@ -199,7 +200,7 @@ function DayItem({
   onEdit: () => void;
   onDeleted: (message: string) => void;
 }) {
-  const extras = [day.favorite_trail && `⭐ ${day.favorite_trail}`, day.ski_name && `🎿 ${day.ski_name}`].filter(Boolean);
+  const extras = [day.first_chair && "🚡 First chair", day.favorite_trail && `⭐ ${day.favorite_trail}`, day.ski_name && `🎿 ${day.ski_name}`].filter(Boolean);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -411,6 +412,7 @@ function DayForm({
   // Names that aren't on our list (typed in, or saved before the list existed) use the text box.
   const [typing, setTyping] = useState(trail !== "" && !trails.includes(trail));
   const [day, setDay] = useState(editing?.day ?? startDay);
+  const [firstChair, setFirstChair] = useState(editing?.first_chair ?? false);
   const [label, setLabel] = useState(editing?.label ?? "");
   const [state, setState] = useState<FormState>(undefined);
   const [pending, startTransition] = useTransition();
@@ -444,6 +446,7 @@ function DayForm({
   return (
     <form onSubmit={submit} className="space-y-5">
       <input type="hidden" name="resort" value={resort} />
+      <input type="hidden" name="firstChair" value={firstChair ? "yes" : ""} />
       <input type="hidden" name="mood" value={mood} />
       <input type="hidden" name="trail" value={trail} />
       <input type="hidden" name="ski" value={skiId} />
@@ -509,6 +512,24 @@ function DayForm({
           className="mt-3 w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
         />
       </fieldset>
+
+      <button
+        type="button"
+        onClick={() => setFirstChair(!firstChair)}
+        aria-pressed={firstChair}
+        className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left ring-2 ${
+          firstChair ? "bg-amber-100 ring-amber-400" : "bg-white ring-slate-200"
+        }`}
+      >
+        <span className="text-3xl">🚡</span>
+        <span className="flex-1">
+          <span className="block font-black">I got first chair!</span>
+          <span className="block text-sm text-slate-600">I rode the very first lift of the day</span>
+        </span>
+        <span className="text-2xl" aria-hidden>
+          {firstChair ? "✅" : "⬜"}
+        </span>
+      </button>
 
       <div>
         <label className="block">
