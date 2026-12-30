@@ -18,6 +18,8 @@ export type SkiDay = {
   id: string;
   day: string; // YYYY-MM-DD
   resort_slug: string;
+  /** What the skier calls this log, like "Morning". */
+  label: string | null;
   runs: number;
   favorite_trail: string | null;
   mood: string | null;
@@ -37,13 +39,14 @@ export function seasonFor(date: string): { label: string; start: string; end: st
   };
 }
 
+/** Every log in the range: newest day first, and in the order they were added within a day. */
 export async function listDays(kidId: string, from: string, to: string): Promise<SkiDay[]> {
   return query<SkiDay>(
-    `SELECT d.id, to_char(d.day, 'YYYY-MM-DD') AS day, d.resort_slug, d.runs, d.favorite_trail, d.mood, d.notes,
+    `SELECT d.id, to_char(d.day, 'YYYY-MM-DD') AS day, d.resort_slug, d.label, d.runs, d.favorite_trail, d.mood, d.notes,
             d.ski_id, g.name AS ski_name
        FROM ski_days d LEFT JOIN gear g ON g.id = d.ski_id
       WHERE d.kid_id = $1 AND d.day BETWEEN $2 AND $3
-      ORDER BY d.day DESC, d.created_at DESC`,
+      ORDER BY d.day DESC, d.created_at`,
     [kidId, from, to],
   );
 }

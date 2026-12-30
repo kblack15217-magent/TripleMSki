@@ -34,8 +34,8 @@ for (const [nickname, avatar, runs] of [["Zippy", "🐧", [12, 9]], ["Frosty", "
   for (const [i, n] of runs.entries()) {
     await client.query(
       `INSERT INTO ski_days (kid_id, day, resort_slug, runs)
-       SELECT id, current_date - $3::int, 'seven-springs', $4 FROM kids WHERE family_id = $1 AND nickname = $2
-       ON CONFLICT DO NOTHING`,
+       SELECT id, current_date - $3::int, 'seven-springs', $4 FROM kids k WHERE family_id = $1 AND nickname = $2
+          AND NOT EXISTS (SELECT 1 FROM ski_days d WHERE d.kid_id = k.id AND d.day = current_date - $3::int)`,
       [rows[0].id, nickname, i + 1, n],
     );
   }

@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { trailsByResort } from "@/data/trails";
 import type { Ski } from "@/lib/gear";
-import { NOTE_MAX } from "@/lib/limits";
+import { groupByDay } from "@/lib/daygroups";
+import { LABEL_MAX, NOTE_MAX } from "@/lib/limits";
 import type { FormState } from "@/lib/skidays";
 
 export type SkiDayActions = {
@@ -23,6 +24,7 @@ export type DayRow = {
   resort_slug: string;
   resortName: string;
   resortEmoji: string;
+  label: string | null;
   runs: number;
   favorite_trail: string | null;
   mood: string | null;
@@ -49,24 +51,25 @@ type Props = {
 };
 
 export function KidLog({ resorts, moods, today, days, skis, stats, badges, actions, emptyText }: Props) {
-  const [logging, setLogging] = useState(false);
+  /** The day a new log starts on, or null when we aren't adding one. */
+  const [newDay, setNewDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<DayRow | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
-  const formOpen = logging || editing !== null;
+  const formOpen = newDay !== null || editing !== null;
 
-  function openForm(day: DayRow | null) {
+  function openForm(target: { edit: DayRow } | { addTo: string }) {
     setSaved(null);
     setFlash(null);
-    setEditing(day);
-    setLogging(day === null);
+    setEditing("edit" in target ? target.edit : null);
+    setNewDay("addTo" in target ? target.addTo : null);
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function closeForm() {
     setEditing(null);
-    setLogging(false);
+    setNewDay(null);
   }
 
   return (
@@ -83,13 +86,14 @@ export function KidLog({ resorts, moods, today, days, skis, stats, badges, actio
           <section
             className={`rounded-3xl bg-white p-5 shadow-md ${editing ? "ring-4 ring-amber-300" : "ring-1 ring-slate-200"}`}
           >
-            <h2 className="mb-4 text-2xl font-black">{editing ? "✏️ Edit ski day" : "📝 Log a new day"}</h2>
+            <h2 className="mb-4 text-2xl font-black">{editing ? "✏️ Edit ski log" : "📝 Log your skiing"}</h2>
             <DayForm
               // A new key resets the form whenever we switch between new and editing.
-              key={editing?.id ?? "new"}
+              key={editing?.id ?? `new-${newDay}`}
               resorts={resorts}
               moods={moods}
               today={today}
+              startDay={newDay ?? today}
               skis={skis}
               editing={editing}
               actions={actions}
@@ -104,7 +108,7 @@ export function KidLog({ resorts, moods, today, days, skis, stats, badges, actio
         ) : (
           <button
             type="button"
-            onClick={() => openForm(null)}
+            onClick={() => openForm({ addTo: today })}
             className="w-full rounded-3xl bg-emerald-500 py-6 text-2xl font-black text-white shadow-md hover:bg-emerald-600"
           >
             ➕ Log a new day
@@ -121,26 +125,63 @@ export function KidLog({ resorts, moods, today, days, skis, stats, badges, actio
           <p className="text-slate-600">{emptyText ?? "No ski days yet this season. Go make some tracks! ⛷️"}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {days.map((d) => (
-              <DayItem
-                key={d.id}
-                day={d}
-                remove={actions.remove}
-                updateNote={actions.updateNote}
-                isEditing={editing?.id === d.id}
-                onEdit={() => openForm(d)}
-                onDeleted={(message) => {
-                  if (editing?.id === d.id) closeForm();
-                  setSaved(null);
-                  setFlash(message);
-                }}
-              />
-            ))}
+            {groupByDay(days).map((group) => {
+              const dayLabel = group.logs[0].dayLabel;
+              return (
+                <li key={group.day} className="py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-slate-600">
+                      {dayLabel}
+                      {group.logs.length > 1 && ` · ${group.runs} runs in all`}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openForm({ addTo: group.day })}
+                      aria-label={`Add more skiing on ${dayLabel}`}
+                      className="min-h-12 shrink-0 rounded-xl px-3 py-2 font-bold text-sky-700 hover:bg-sky-50"
+                    >
+                      ➕ Add more
+                    </button>
+                  </div>
+                  <ul>
+                    {group.logs.map((d) => (
+                      <DayItem
+                        key={d.id}
+                        day={d}
+                        remove={actions.remove}
+                        updateNote={actions.updateNote}
+                        isEditing={editing?.id === d.id}
+                        onEdit={() => openForm({ edit: d })}
+                        onDeleted={(message) => {
+                          if (editing?.id === d.id) closeForm();
+                          setSaved(null);
+                          setFlash(message);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
     </>
   );
+}
+
+/** What a skier named one log, like "Morning". */
+export function LogLabel({ text }: { text: string }) {
+  return (
+    <p className="inline-block max-w-full break-words rounded-full bg-indigo-100 px-3 py-0.5 text-sm font-bold text-indigo-800">
+      🏷️ {text}
+    </p>
+  );
+}
+
+/** Names one log for screen readers, so two logs on one day don't sound the same. */
+function describeLog(day: DayRow): string {
+  return `${day.label ? `${day.label}, ` : ""}${day.resortName} on ${day.dayLabel}`;
 }
 
 function DayItem({
@@ -158,6 +199,7 @@ function DayItem({
   onEdit: () => void;
   onDeleted: (message: string) => void;
 }) {
+  const extras = [day.favorite_trail && `⭐ ${day.favorite_trail}`, day.ski_name && `🎿 ${day.ski_name}`].filter(Boolean);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -166,14 +208,11 @@ function DayItem({
       <div className="flex items-center gap-3">
         <span className="text-3xl">{day.resortEmoji}</span>
         <div className="min-w-0 flex-1">
+          {day.label && <LogLabel text={day.label} />}
           <p className="font-black">
             {day.resortName} · {day.runs} run{day.runs === 1 ? "" : "s"} {day.moodEmoji}
           </p>
-          <p className="truncate text-sm text-slate-500">
-            {day.dayLabel}
-            {day.favorite_trail && ` · ⭐ ${day.favorite_trail}`}
-            {day.ski_name && ` · 🎿 ${day.ski_name}`}
-          </p>
+          {extras.length > 0 && <p className="truncate text-sm text-slate-500">{extras.join(" · ")}</p>}
         </div>
         {!confirming && (
           <div className="flex gap-1">
@@ -181,7 +220,7 @@ function DayItem({
               type="button"
               onClick={onEdit}
               className="rounded-xl px-3 py-2 text-lg hover:bg-sky-50"
-              aria-label={`Edit ${day.resortName} on ${day.dayLabel}`}
+              aria-label={`Edit ${describeLog(day)}`}
             >
               ✏️
             </button>
@@ -189,7 +228,7 @@ function DayItem({
               type="button"
               onClick={() => setConfirming(true)}
               className="rounded-xl px-3 py-2 text-lg hover:bg-rose-50"
-              aria-label={`Delete ${day.resortName} on ${day.dayLabel}`}
+              aria-label={`Delete ${describeLog(day)}`}
             >
               🗑️
             </button>
@@ -201,7 +240,7 @@ function DayItem({
 
       {confirming && (
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-rose-50 p-3">
-          <p className="mr-auto font-bold text-rose-700">Delete this ski day? You can&apos;t undo it.</p>
+          <p className="mr-auto font-bold text-rose-700">Delete this ski log? You can&apos;t undo it.</p>
           <button
             type="button"
             disabled={pending}
@@ -235,7 +274,7 @@ function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["
   const [text, setText] = useState("");
   const [state, setState] = useState<FormState>(undefined);
   const [pending, startTransition] = useTransition();
-  const where = `${day.resortName} on ${day.dayLabel}`;
+  const where = describeLog(day);
 
   function save() {
     startTransition(async () => {
@@ -324,6 +363,13 @@ function checkRuns(text: string): string | null {
   return null;
 }
 
+/** One-tap labels. Skiers can also type their own. */
+const QUICK_LABELS = [
+  { icon: "🌅", text: "Morning" },
+  { icon: "☀️", text: "Afternoon" },
+  { icon: "🌙", text: "Night" },
+];
+
 /** Dropdown value that switches to typing a trail name. */
 const OTHER_TRAIL = "__other";
 
@@ -331,6 +377,7 @@ function DayForm({
   resorts,
   moods,
   today,
+  startDay,
   skis,
   editing,
   actions,
@@ -340,6 +387,8 @@ function DayForm({
   resorts: ResortOption[];
   moods: readonly MoodOption[];
   today: string;
+  /** The day a new log starts on. */
+  startDay: string;
   skis: Ski[];
   editing: DayRow | null;
   actions: SkiDayActions;
@@ -361,7 +410,8 @@ function DayForm({
   const trails = trailsByResort[resort] ?? [];
   // Names that aren't on our list (typed in, or saved before the list existed) use the text box.
   const [typing, setTyping] = useState(trail !== "" && !trails.includes(trail));
-  const [day, setDay] = useState(editing?.day ?? today);
+  const [day, setDay] = useState(editing?.day ?? startDay);
+  const [label, setLabel] = useState(editing?.label ?? "");
   const [state, setState] = useState<FormState>(undefined);
   const [pending, startTransition] = useTransition();
 
@@ -428,6 +478,36 @@ function DayForm({
             </button>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 font-black">Give it a label? (optional)</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {QUICK_LABELS.map((q) => (
+            <button
+              key={q.text}
+              type="button"
+              onClick={() => setLabel(label === q.text ? "" : q.text)}
+              aria-pressed={label === q.text}
+              className={`rounded-2xl px-1 py-3 text-sm font-bold ring-2 ${
+                label === q.text ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white ring-slate-200"
+              }`}
+            >
+              <span className="block text-2xl">{q.icon}</span>
+              {q.text}
+            </button>
+          ))}
+        </div>
+        <input
+          name="label"
+          aria-label="Label"
+          autoComplete="off"
+          maxLength={LABEL_MAX}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="Or type your own"
+          className="mt-3 w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-lg focus:border-sky-500 focus:outline-none"
+        />
       </fieldset>
 
       <div>
@@ -558,7 +638,7 @@ function DayForm({
           disabled={pending}
           className="flex-1 rounded-2xl bg-emerald-500 py-4 text-xl font-black text-white hover:bg-emerald-600 disabled:opacity-60"
         >
-          {pending ? "Saving…" : editing ? "Save changes ✏️" : "Save my ski day ✅"}
+          {pending ? "Saving…" : editing ? "Save changes ✏️" : "Save my skiing ✅"}
         </button>
       </div>
     </form>

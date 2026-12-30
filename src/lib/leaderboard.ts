@@ -25,7 +25,7 @@ export type FamilyStats = { members: FamilyMember[]; total: SeasonStats };
 
 /**
  * This season's stats for everyone in a family, at one mountain or (with null) all of them.
- * Notes are private, so they are never loaded here.
+ * Notes and labels are private, so they are never loaded here.
  */
 export async function getFamilyStats(familyId: string, resortSlug: string | null): Promise<FamilyStats> {
   const season = seasonFor(todayEastern());
@@ -36,7 +36,7 @@ export async function getFamilyStats(familyId: string, resortSlug: string | null
     ),
     query<SkiDay & { kid_id: string }>(
       `SELECT d.id, d.kid_id, to_char(d.day, 'YYYY-MM-DD') AS day, d.resort_slug, d.runs,
-              d.favorite_trail, d.mood, NULL AS notes, NULL AS ski_id, NULL AS ski_name
+              d.favorite_trail, d.mood, NULL AS label, NULL AS notes, NULL AS ski_id, NULL AS ski_name
          FROM ski_days d JOIN kids k ON k.id = d.kid_id
         WHERE k.family_id = $1 AND d.day BETWEEN $2 AND $3
           AND ($4::text IS NULL OR d.resort_slug = $4)`,

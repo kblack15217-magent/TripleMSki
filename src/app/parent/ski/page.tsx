@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { KidLog, type DayRow } from "@/components/kids/KidLog";
+import { KidLog, LogLabel, type DayRow } from "@/components/kids/KidLog";
 import { SkiGear } from "@/components/kids/SkiGear";
 import { BadgeCard, SeasonCard } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
+import { groupByDay } from "@/lib/daygroups";
 import { AVATARS, getParentSkier, listKids, todayEastern, type Kid } from "@/lib/family";
 import { listSkis } from "@/lib/gear";
 import { MOODS, computeStats, listDays, moodEmoji, seasonFor } from "@/lib/stats";
@@ -193,24 +194,32 @@ async function KidStats({ kid }: { kid: Kid }) {
           <p className="text-slate-600">No ski days yet this season.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {days.map((d) => {
-              const r = getResort(d.resort_slug);
-              return (
-                <li key={d.id} className="flex items-center gap-3 py-3">
-                  <span className="text-3xl">{r?.emoji ?? "⛷️"}</span>
-                  <div className="min-w-0">
-                    <p className="font-black">
-                      {r?.shortName ?? d.resort_slug} · {d.runs} run{d.runs === 1 ? "" : "s"} {moodEmoji(d.mood)}
-                    </p>
-                    <p className="text-sm text-slate-600">
-                      {dayName(d.day)} {shortDate(d.day)}
-                      {d.favorite_trail && ` · ⭐ ${d.favorite_trail}`}
-                      {d.ski_name && ` · 🎿 ${d.ski_name}`}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
+            {groupByDay(days).map((group) => (
+              <li key={group.day} className="py-3">
+                <p className="font-bold text-slate-600">
+                  {dayName(group.day)} {shortDate(group.day)}
+                  {group.logs.length > 1 && ` · ${group.runs} runs in all`}
+                </p>
+                <ul>
+                  {group.logs.map((d) => {
+                    const r = getResort(d.resort_slug);
+                    const extras = [d.favorite_trail && `⭐ ${d.favorite_trail}`, d.ski_name && `🎿 ${d.ski_name}`].filter(Boolean);
+                    return (
+                      <li key={d.id} className="flex items-center gap-3 py-2">
+                        <span className="text-3xl">{r?.emoji ?? "⛷️"}</span>
+                        <div className="min-w-0">
+                          {d.label && <LogLabel text={d.label} />}
+                          <p className="font-black">
+                            {r?.shortName ?? d.resort_slug} · {d.runs} run{d.runs === 1 ? "" : "s"} {moodEmoji(d.mood)}
+                          </p>
+                          {extras.length > 0 && <p className="text-sm text-slate-600">{extras.join(" · ")}</p>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
       </section>
