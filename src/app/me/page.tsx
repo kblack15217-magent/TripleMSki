@@ -81,7 +81,7 @@ async function KidDashboard() {
         skis={skis}
         actions={{ log: logSkiDay, update: updateSkiDay, updateNote: updateSkiDayNote, remove: deleteSkiDay }}
         stats={<SeasonCard stats={stats} />}
-        badges={<BadgeCard stats={stats} />}
+        badges={<BadgeCard stats={stats} href="/badges" />}
       />
 
       <SkiGear

@@ -88,6 +88,10 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
     ? [...byResort].sort((a, b) => b.days - a.days || b.runs - a.runs)[0].name
     : null;
 
+  const mountainsPerDate = new Map<string, Set<string>>();
+  for (const d of days) mountainsPerDate.set(d.day, (mountainsPerDate.get(d.day) ?? new Set()).add(d.resort_slug));
+  const mostMountains = Math.max(0, ...[...mountainsPerDate.values()].map((m) => m.size));
+
   const visitedAll = resorts.every((r) => days.some((d) => d.resort_slug === r.slug));
 
   const badges: Badge[] = [
@@ -95,9 +99,13 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
     badge("first-chair", "🚡", "First Chair", "Ride the first chair of the day", days.some((d) => d.first_chair)),
     badge("runs10", "🔟", "10 Runs", "Ski 10 runs this season", totalRuns >= 10),
     badge("big-day", "💪", "Big Day", "Ski 20 runs in one day", biggestDay >= 20),
+    badge("day30", "🔥", "Super Day", "Ski 30 runs in one day", biggestDay >= 30),
+    badge("day40", "⚡", "Mega Day", "Ski 40 runs in one day", biggestDay >= 40),
     badge("days5", "📅", "5 Ski Days", "Ski on 5 different days", skiDays >= 5),
     badge("runs50", "🏅", "50 Runs", "Ski 50 runs this season", totalRuns >= 50),
     badge("triple", "👑", "Triple Crown", "Ski all three mountains", visitedAll),
+    badge("two-in-day", "✌️", "Double Up", "Ski 2 mountains in one day", mostMountains >= 2),
+    badge("three-in-day", "🤯", "Triple Day", "Ski 3 mountains in one day", mostMountains >= 3),
     badge("days10", "🗓️", "10 Ski Days", "Ski on 10 different days", skiDays >= 10),
     badge("runs100", "🏆", "100 Runs", "Ski 100 runs this season", totalRuns >= 100),
     badge("runs250", "🚀", "250 Runs", "Ski 250 runs this season", totalRuns >= 250),

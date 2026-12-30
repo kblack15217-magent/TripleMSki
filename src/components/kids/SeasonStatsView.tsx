@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { SeasonStats } from "@/lib/stats";
 
 /** Season totals card, the same for kids and grown-ups. */
@@ -13,10 +14,24 @@ export function SeasonCard({ stats, title = "My season" }: { stats: SeasonStats;
   );
 }
 
-export function BadgeCard({ stats, title = "My badges" }: { stats: SeasonStats; title?: string }) {
+export function BadgeCard({
+  stats,
+  title = "My badges",
+  href,
+}: {
+  stats: SeasonStats;
+  title?: string;
+  /** Where to see the badges on their own page. */
+  href: string;
+}) {
   return (
     <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
-      <h2 className="mb-4 text-2xl font-black">🏅 {title}</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3">
+        <h2 className="text-2xl font-black">🏅 {title}</h2>
+        <Link href={href} className="inline-block py-3 font-bold text-sky-700 underline underline-offset-4">
+          Badges page →
+        </Link>
+      </div>
       <BadgeGrid stats={stats} />
     </section>
   );

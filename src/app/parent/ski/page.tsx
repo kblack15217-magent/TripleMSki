@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { KidLog, LogLabel, type DayRow } from "@/components/kids/KidLog";
 import { SkiGear } from "@/components/kids/SkiGear";
+import { SkierPicker } from "@/components/kids/SkierPicker";
 import { BadgeCard, SeasonCard } from "@/components/kids/SeasonStatsView";
 import { getResort, resorts } from "@/data/resorts";
 import { dayName, shortDate } from "@/lib/conditions";
@@ -41,7 +41,7 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
   // Only this family's kids can be picked, so an unknown id just shows the parent's own stats.
   const kids = await listKids(skier.family_id);
   const kid = kids.find((k) => k.id === kidId);
-  const picker = <SkierPicker me={skier} kids={kids} selectedId={kid?.id ?? skier.id} />;
+  const picker = <SkierPicker page="/parent/ski" me={skier} kids={kids} selectedId={kid?.id ?? skier.id} />;
   if (kid) {
     return (
       <div className="space-y-6">
@@ -121,52 +121,13 @@ async function ParentSki({ searchParams }: { searchParams: PageProps<"/parent/sk
         actions={{ log: logParentDay, update: updateParentDay, updateNote: updateParentDayNote, remove: deleteParentDay }}
         emptyText="No ski days yet this season. Time to keep up with the kids! ⛷️"
         stats={<SeasonCard stats={stats} />}
-        badges={<BadgeCard stats={stats} />}
+        badges={<BadgeCard stats={stats} href="/badges" />}
       />
 
       <SkiGear
         skis={skis}
         actions={{ add: addParentSki, rename: renameParentSki, setDefault: setParentDefaultSki, remove: removeParentSki }}
       />
-    </div>
-  );
-}
-
-function SkierPicker({
-  me,
-  kids,
-  selectedId,
-}: {
-  me: { id: string; avatar: string };
-  kids: Kid[];
-  selectedId: string;
-}) {
-  const choices = [
-    { id: me.id, avatar: me.avatar, label: "Me", href: "/parent/ski" },
-    ...kids.map((k) => ({ id: k.id, avatar: k.avatar, label: k.nickname, href: `/parent/ski?kid=${k.id}` })),
-  ];
-  return (
-    <div className="space-y-2">
-      <nav aria-label="Whose stats" className="flex flex-wrap gap-2">
-        {choices.map((c) => (
-          <Link
-            key={c.id}
-            href={c.href}
-            aria-current={c.id === selectedId ? "true" : undefined}
-            className={`flex min-h-14 items-center gap-2 rounded-2xl px-4 py-2 text-lg font-bold shadow-sm ring-2 ${
-              c.id === selectedId ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white ring-slate-200 hover:bg-sky-50"
-            }`}
-          >
-            <span className="text-3xl">{c.avatar}</span>
-            <span className="break-words">{c.label}</span>
-          </Link>
-        ))}
-      </nav>
-      <p className="text-sm">
-        <Link href="/kids" className="inline-block py-2 font-bold text-sky-700 underline underline-offset-4">
-          Are you a kid? Log in with your PIN
-        </Link>
-      </p>
     </div>
   );
 }
@@ -187,7 +148,7 @@ async function KidStats({ kid }: { kid: Kid }) {
         </div>
       </header>
       <SeasonCard stats={stats} title="Season" />
-      <BadgeCard stats={stats} title="Badges" />
+      <BadgeCard stats={stats} title="Badges" href={`/badges?kid=${kid.id}`} />
       <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
         <h2 className="mb-4 text-2xl font-black">🗓️ Ski days</h2>
         {days.length === 0 ? (
