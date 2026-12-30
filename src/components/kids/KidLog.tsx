@@ -302,7 +302,8 @@ function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["
               : "bg-sky-50 font-bold text-sky-700 hover:bg-sky-100"
           }`}
         >
-          📒 {day.notes ?? "Add a note"}
+          {/* Long notes are cut short here. Tapping opens the whole note. */}
+          <span className="line-clamp-6">📒 {day.notes ?? "Add a note"}</span>
         </button>
         {state?.ok && (
           <p role="status" className="mt-1 text-sm font-bold text-emerald-600">
@@ -317,7 +318,7 @@ function DayNote({ day, updateNote }: { day: DayRow; updateNote: SkiDayActions["
     <div className="mt-2 space-y-2 rounded-2xl bg-amber-50 p-3 sm:ml-12">
       <textarea
         autoFocus
-        rows={3}
+        rows={text.length > 200 ? 10 : 3}
         maxLength={NOTE_MAX}
         value={text}
         disabled={pending}

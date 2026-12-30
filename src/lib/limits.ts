@@ -1,5 +1,5 @@
-/** Longest note allowed on a ski day. Matches the check in db/migrations/0004. */
-export const NOTE_MAX = 500;
+/** Longest note allowed on a ski day. Matches the check in db/migrations/0008. */
+export const NOTE_MAX = 5000;
 
 /** Longest name for a pair of skis. Matches the check in db/migrations/0005. */
 export const SKI_NAME_MAX = 40;
