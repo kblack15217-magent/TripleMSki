@@ -10,10 +10,18 @@ const earned = (m: FamilyMember) => m.stats.badges.filter((b) => b.earned);
 
 const SORTS = [
   { key: "runs", icon: "⛷️", label: "Runs", one: "run", many: "runs", value: (m: FamilyMember) => m.stats.totalRuns },
+  { key: "vertical", icon: "📏", label: "Vertical feet", one: "foot", many: "feet", value: (m: FamilyMember) => m.stats.verticalFt },
   { key: "days", icon: "📅", label: "Ski days", one: "day", many: "days", value: (m: FamilyMember) => m.stats.skiDays },
   { key: "best", icon: "💪", label: "Best day", one: "run", many: "runs", value: (m: FamilyMember) => m.stats.biggestDay },
   { key: "badges", icon: "🏅", label: "Badges", one: "badge", many: "badges", value: (m: FamilyMember) => earned(m).length },
 ];
+
+/** Ranking by runs also shows vertical feet, and the other way around. */
+function otherStat(key: string, m: FamilyMember): string | null {
+  if (key === "runs") return `📏 ${m.stats.verticalFt.toLocaleString("en-US")} ft`;
+  if (key === "vertical") return `${m.stats.totalRuns} ${m.stats.totalRuns === 1 ? "run" : "runs"}`;
+  return null;
+}
 
 /** Badges are earned across the whole season, so they can't be ranked at a single mountain. */
 const MOUNTAIN_SORTS = SORTS.filter((s) => s.key !== "badges");
@@ -77,8 +85,9 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
         <h2 className="mb-4 text-2xl font-black">
           🤝 All together{resort && ` at ${resort.shortName}`}
         </h2>
-        <div className="grid grid-cols-3 gap-3 text-center">
+        <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           <Total icon="⛷️" value={total.totalRuns} label="Runs" />
+          <Total icon="📏" value={total.verticalFt} label="Vertical feet" />
           <Total icon="📅" value={total.skiDays} label="Days out" />
           {resort ? (
             <Total icon="💪" value={Math.max(0, ...members.map((m) => m.stats.biggestDay))} label="Best day" />
@@ -104,8 +113,11 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 text-sm text-slate-600">
-                    {runs} {runs === 1 ? "run" : "runs"} · {days} {days === 1 ? "day" : "days"}
+                  <span className="shrink-0 text-right text-sm text-slate-600">
+                    <span className="block">
+                      {runs} {runs === 1 ? "run" : "runs"} · {days} {days === 1 ? "day" : "days"}
+                    </span>
+                    <span className="block">📏 {(at?.verticalFt ?? 0).toLocaleString("en-US")} ft</span>
                   </span>
                 </li>
               );
@@ -116,7 +128,7 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
 
       <section className="rounded-3xl bg-white p-5 shadow-md ring-1 ring-slate-200">
         <h2 className="mb-4 text-2xl font-black">🏁 {resort ? `${resort.shortName} leaderboard` : "Leaderboard"}</h2>
-        <nav aria-label="Rank by" className={`mb-4 grid gap-2 ${resort ? "grid-cols-3" : "grid-cols-4"}`}>
+        <nav aria-label="Rank by" className={`mb-4 grid gap-2 ${resort ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3 sm:grid-cols-5"}`}>
           {sorts.map((s) => (
             <Link
               key={s.key}
@@ -143,6 +155,7 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
             const value = sort.value(m);
             // Ties share a place: 1, 1, 3.
             const place = ranked.filter((o) => sort.value(o) > value).length + 1;
+            const other = otherStat(sort.key, m);
             const isYou = m.id === viewer.skierId;
             return (
               <li
@@ -158,12 +171,13 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
                   <p className="min-w-0 flex-1 break-words text-lg font-black">
                     {m.nickname}
                     {isYou && (
-                      <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5 text-xs font-black">You</span>
+                      <span className="ml-2 inline-block rounded-full bg-amber-300 px-2 py-0.5 text-xs font-black">You</span>
                     )}
                   </p>
                   <p className="shrink-0 text-right">
-                    <span className="block text-3xl font-black tabular-nums">{value}</span>
-                    <span className="text-xs font-bold text-slate-500">{value === 1 ? sort.one : sort.many}</span>
+                    <span className="block text-2xl font-black tabular-nums sm:text-3xl">{value.toLocaleString("en-US")}</span>
+                    <span className="block text-xs font-bold text-slate-500">{value === 1 ? sort.one : sort.many}</span>
+                    {other && <span className="block text-sm font-bold text-slate-600">{other}</span>}
                   </p>
                 </div>
                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-200" aria-hidden>
@@ -179,7 +193,9 @@ async function FamilyBoard({ searchParams }: { searchParams: PageProps<"/family"
                         <span role="img" aria-label={b.name}>
                           {getResort(b.slug)?.emoji}
                         </span>{" "}
-                        {b.runs} {b.runs === 1 ? "run" : "runs"}
+                        {sort.key === "vertical"
+                          ? `${b.verticalFt.toLocaleString("en-US")} ft`
+                          : `${b.runs} ${b.runs === 1 ? "run" : "runs"}`}
                       </span>
                     ))}
                   </p>
@@ -208,7 +224,7 @@ function Total({ icon, value, label }: { icon: string; value: number; label: str
   return (
     <div className="rounded-2xl bg-sky-50 p-3">
       <p className="text-2xl">{icon}</p>
-      <p className="text-3xl font-black tabular-nums">{value}</p>
+      <p className="text-3xl font-black tabular-nums">{value.toLocaleString("en-US")}</p>
       <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
     </div>
   );
