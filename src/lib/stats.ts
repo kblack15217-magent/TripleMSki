@@ -1,5 +1,5 @@
 import "server-only";
-import { resorts, verticalFeet } from "@/data/resorts";
+import { getResort, resorts, verticalFeet } from "@/data/resorts";
 import { query } from "./db";
 
 export const MOODS = [
@@ -98,11 +98,14 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
   for (const d of days) mountainsPerDate.set(d.day, (mountainsPerDate.get(d.day) ?? new Set()).add(d.resort_slug));
   const mostMountains = Math.max(0, ...[...mountainsPerDate.values()].map((m) => m.size));
 
+  const skiedOpeningDay = days.some((d) => getResort(d.resort_slug)?.openingDays.includes(d.day));
+
   const visitedAll = resorts.every((r) => days.some((d) => d.resort_slug === r.slug));
 
   const badges: Badge[] = [
     badge("first", "🎿", "First Tracks", "Log your first ski day", skiDays >= 1),
     badge("first-chair", "🚡", "First Chair", "Ride the first chair of the day", days.some((d) => d.first_chair)),
+    badge("opening-day", "🎊", "Opening Day", "Ski a mountain on the day it opens", skiedOpeningDay),
     badge("runs10", "🔟", "10 Runs", "Ski 10 runs this season", totalRuns >= 10),
     badge("big-day", "💪", "Big Day", "Ski 20 runs in one day", biggestDay >= 20),
     badge("day30", "🔥", "Super Day", "Ski 30 runs in one day", biggestDay >= 30),

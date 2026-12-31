@@ -8,6 +8,8 @@ export type Resort = {
   location: string;
   latitude: number;
   longitude: number;
+  /** First day open each season (YYYY-MM-DD), for the Opening Day badge. Add a new date every winter. */
+  openingDays: string[];
   summitFt: number;
   verticalFt: number;
   /**
@@ -36,6 +38,7 @@ export const resorts: Resort[] = [
     location: "Hidden Valley, PA",
     latitude: 40.0590,
     longitude: -79.2529,
+    openingDays: ["2026-12-26"],
     summitFt: 2875,
     verticalFt: 470,
     topRuns: [
@@ -63,6 +66,7 @@ export const resorts: Resort[] = [
     location: "Seven Springs, PA",
     latitude: 40.0235,
     longitude: -79.2982,
+    openingDays: ["2026-12-26"],
     summitFt: 2994,
     verticalFt: 750,
     topRuns: [
@@ -90,6 +94,7 @@ export const resorts: Resort[] = [
     location: "Ligonier, PA",
     latitude: 40.1641,
     longitude: -79.1665,
+    openingDays: ["2026-12-30"],
     summitFt: 2766,
     verticalFt: 761,
     topRuns: [
