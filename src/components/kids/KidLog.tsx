@@ -134,6 +134,7 @@ export function KidLog({ resorts, moods, today, days, skis, stats, badges, actio
                     <p className="font-bold text-slate-600">
                       {dayLabel}
                       {group.logs.length > 1 && ` · ${group.runs} runs in all`}
+                      {` · 📏 ${group.verticalFt.toLocaleString("en-US")} ft`}
                     </p>
                     <button
                       type="button"

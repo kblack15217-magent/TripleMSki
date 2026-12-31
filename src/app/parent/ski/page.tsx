@@ -160,6 +160,7 @@ async function KidStats({ kid }: { kid: Kid }) {
                 <p className="font-bold text-slate-600">
                   {dayName(group.day)} {shortDate(group.day)}
                   {group.logs.length > 1 && ` · ${group.runs} runs in all`}
+                  {` · 📏 ${group.verticalFt.toLocaleString("en-US")} ft`}
                 </p>
                 <ul>
                   {group.logs.map((d) => {

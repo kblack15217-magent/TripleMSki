@@ -25,6 +25,7 @@ Run `npm run lint` and `npm run build` before declaring work done; CI runs the s
 - Weather, 5-day history, and the 16-day forecast come from Open-Meteo, via `src/lib/weather.ts` (cached with `"use cache"`).
 - Trail and lift counts are entered by hand in `src/data/trail-status.json`. Resort sites block automated requests, and OnTheSnow's terms forbid scraping (the licensed route is the Mountain News API). Never scrape resort or OnTheSnow pages.
 - Trail names for the ski log dropdown come from OpenStreetMap (ODbL, credited in the footer) and live in `src/data/trails.ts`.
+- Vertical feet = runs × the average drop of a mountain's 3 biggest runs (`topRuns` in `src/data/resorts.ts`), from OpenStreetMap trail lines and USGS elevations. It is worked out from logged runs, never stored.
 - Resort facts and official links live in `src/data/resorts.ts`.
 
 ## Product rules

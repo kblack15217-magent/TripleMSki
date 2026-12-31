@@ -10,6 +10,12 @@ export type Resort = {
   longitude: number;
   summitFt: number;
   verticalFt: number;
+  /**
+   * The 3 trails with the biggest drop, in feet from top to bottom. A trail split into upper and
+   * lower parts counts as one. Worked out in December 2026 from OpenStreetMap trail lines and
+   * US Geological Survey ground heights, so these are close estimates, not official numbers.
+   */
+  topRuns: { name: string; dropFt: number }[];
   links: {
     website: string;
     terrainStatus: string;
@@ -32,6 +38,11 @@ export const resorts: Resort[] = [
     longitude: -79.2529,
     summitFt: 2875,
     verticalFt: 470,
+    topRuns: [
+      { name: "Comet", dropFt: 407 },
+      { name: "Continental (Upper + Lower)", dropFt: 355 },
+      { name: "Cobra", dropFt: 314 },
+    ],
     links: {
       website: "https://www.hiddenvalleyresort.com/",
       terrainStatus:
@@ -54,6 +65,11 @@ export const resorts: Resort[] = [
     longitude: -79.2982,
     summitFt: 2994,
     verticalFt: 750,
+    topRuns: [
+      { name: "Gunnar Chair Line", dropFt: 717 },
+      { name: "Giant Steps", dropFt: 715 },
+      { name: "Gunnar", dropFt: 704 },
+    ],
     links: {
       website: "https://www.7springs.com/",
       terrainStatus:
@@ -76,6 +92,11 @@ export const resorts: Resort[] = [
     longitude: -79.1665,
     summitFt: 2766,
     verticalFt: 761,
+    topRuns: [
+      { name: "Dream Highway", dropFt: 700 },
+      { name: "Wildcat (Upper + Lower)", dropFt: 655 },
+      { name: "Liftline", dropFt: 629 },
+    ],
     links: {
       website: "https://www.laurelmountainski.com/",
       terrainStatus:
@@ -88,6 +109,17 @@ export const resorts: Resort[] = [
     kidFact: "Home of Lower Wildcat, the steepest trail in Pennsylvania!",
   },
 ];
+
+/** Average drop of a mountain's 3 biggest runs. We count this much for every run skied there. */
+export function feetPerRun(resort: Resort): number {
+  return Math.round(resort.topRuns.reduce((sum, run) => sum + run.dropFt, 0) / resort.topRuns.length);
+}
+
+/** About how many feet down someone skied. */
+export function verticalFeet(slug: string, runs: number): number {
+  const resort = getResort(slug);
+  return resort ? runs * feetPerRun(resort) : 0;
+}
 
 export function getResort(slug: string): Resort | undefined {
   return resorts.find((r) => r.slug === slug);

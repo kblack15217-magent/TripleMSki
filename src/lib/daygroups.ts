@@ -1,14 +1,20 @@
+import { verticalFeet } from "@/data/resorts";
+
+type Log = { day: string; runs: number; resort_slug: string };
+export type DayGroup<T> = { day: string; runs: number; verticalFt: number; logs: T[] };
+
 /** Groups logs that are already sorted by day, so each day shows once with everything skied that day. */
-export function groupByDay<T extends { day: string; runs: number }>(logs: T[]): { day: string; runs: number; logs: T[] }[] {
-  const groups: { day: string; runs: number; logs: T[] }[] = [];
+export function groupByDay<T extends Log>(logs: T[]): DayGroup<T>[] {
+  const groups: DayGroup<T>[] = [];
   for (const log of logs) {
-    const last = groups.at(-1);
-    if (last?.day === log.day) {
-      last.logs.push(log);
-      last.runs += log.runs;
-    } else {
-      groups.push({ day: log.day, runs: log.runs, logs: [log] });
+    let group = groups.at(-1);
+    if (group?.day !== log.day) {
+      group = { day: log.day, runs: 0, verticalFt: 0, logs: [] };
+      groups.push(group);
     }
+    group.logs.push(log);
+    group.runs += log.runs;
+    group.verticalFt += verticalFeet(log.resort_slug, log.runs);
   }
   return groups;
 }

@@ -69,7 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               >
                 OpenStreetMap contributors
               </a>
-              .
+              . Trail drops use their trail lines and ground heights from the U.S. Geological Survey.
             </p>
             <p>TripleMSki isn&apos;t connected to any of these resorts.</p>
           </div>

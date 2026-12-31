@@ -1,5 +1,5 @@
 import "server-only";
-import { resorts } from "@/data/resorts";
+import { resorts, verticalFeet } from "@/data/resorts";
 import { query } from "./db";
 
 export const MOODS = [
@@ -58,10 +58,12 @@ export type Badge = { id: string; emoji: string; name: string; description: stri
 export type SeasonStats = {
   season: string;
   totalRuns: number;
+  /** About how many feet down they skied, from runs at each mountain. */
+  verticalFt: number;
   skiDays: number;
   biggestDay: number;
   favoriteResort: string | null;
-  byResort: { slug: string; name: string; runs: number; days: number }[];
+  byResort: { slug: string; name: string; runs: number; days: number; verticalFt: number }[];
   badges: Badge[];
 };
 
@@ -75,14 +77,18 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
   const byResort = resorts
     .map((r) => {
       const rd = days.filter((d) => d.resort_slug === r.slug);
+      const runs = rd.reduce((a, d) => a + d.runs, 0);
       return {
         slug: r.slug,
         name: r.shortName,
-        runs: rd.reduce((a, d) => a + d.runs, 0),
+        runs,
+        verticalFt: verticalFeet(r.slug, runs),
         days: new Set(rd.map((d) => d.day)).size,
       };
     })
     .filter((r) => r.days > 0);
+
+  const verticalFt = byResort.reduce((a, r) => a + r.verticalFt, 0);
 
   const favoriteResort = byResort.length
     ? [...byResort].sort((a, b) => b.days - a.days || b.runs - a.runs)[0].name
@@ -111,7 +117,7 @@ export function computeStats(days: SkiDay[], season: string): SeasonStats {
     badge("runs250", "🚀", "250 Runs", "Ski 250 runs this season", totalRuns >= 250),
   ];
 
-  return { season, totalRuns, skiDays, biggestDay, favoriteResort, byResort, badges };
+  return { season, totalRuns, verticalFt, skiDays, biggestDay, favoriteResort, byResort, badges };
 }
 
 function badge(id: string, emoji: string, name: string, description: string, earned: boolean): Badge {

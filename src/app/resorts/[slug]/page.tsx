@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DateLabel, HistoryStrip, Stars, TrailCount } from "@/components/ConditionsBits";
-import { getResort, resorts } from "@/data/resorts";
+import { feetPerRun, getResort, resorts } from "@/data/resorts";
 import {
   assessConditions,
   dayName,
@@ -128,6 +128,23 @@ export default async function ResortPage({ params }: PageProps<"/resorts/[slug]"
         >
           📅 See the 2-week snow forecast
         </Link>
+      </Card>
+
+      <Card title="Vertical feet">
+        <p className="text-3xl font-black">📏 {feetPerRun(resort)} ft a run</p>
+        <p className="mt-2 text-slate-700">That&apos;s the average drop of the 3 biggest runs:</p>
+        <ol className="mt-2 space-y-1 font-bold">
+          {resort.topRuns.map((run) => (
+            <li key={run.name} className="flex justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2">
+              <span>{run.name}</span>
+              <span className="shrink-0">{run.dropFt} ft</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm text-slate-600">
+          We count this much for every run you log here. It&apos;s our best guess from maps, so shorter runs count a bit
+          extra.
+        </p>
       </Card>
 
       <Card title="From the resort">

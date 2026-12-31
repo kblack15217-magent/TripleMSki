@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Resort } from "@/data/resorts";
+import { feetPerRun, type Resort } from "@/data/resorts";
 import { assessConditions, describeWeather, getTrailStatus } from "@/lib/conditions";
 import { buildOutlook } from "@/lib/outlook";
 import { getResortWeather } from "@/lib/weather";
@@ -34,6 +34,12 @@ export async function ResortCard({ resort }: { resort: Resort }) {
 
       <div className="flex flex-1 flex-col gap-5 p-5">
         <TrailCount trails={trails} reportUrl={resort.links.terrainStatus} />
+
+        <section aria-label="Vertical feet per run">
+          <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Vertical feet</p>
+          <p className="mt-1 text-2xl font-extrabold">📏 {feetPerRun(resort)} ft a run</p>
+          <p className="text-sm text-slate-700">About how far down you go on the 3 biggest runs</p>
+        </section>
 
         <section aria-label="How's the snow?">
           <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
